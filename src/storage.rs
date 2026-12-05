@@ -168,7 +168,11 @@ impl WorldData {
     }
 
     /// Resolve a player UUID + display name from online players, server usercache, or SCEX `seen_players`.
-    pub fn resolve_known_player(&self, host: &dyn ServerHost, query: &str) -> Option<(u128, String)> {
+    pub fn resolve_known_player(
+        &self,
+        host: &dyn ServerHost,
+        query: &str,
+    ) -> Option<(u128, String)> {
         if let Some(uuid) = parse_uuid(query) {
             if let Some(profile) = host.profile_by_uuid(uuid) {
                 return Some((uuid, profile.name));
@@ -234,7 +238,10 @@ pub struct TpaRequest {
 #[derive(Clone, Debug)]
 pub enum TeleportGoal {
     Fixed(SavedLocation),
-    FollowPlayer { target_uuid: u128, target_name: String },
+    FollowPlayer {
+        target_uuid: u128,
+        target_name: String,
+    },
 }
 
 #[derive(Clone, Debug)]
@@ -390,7 +397,11 @@ mod tests {
         assert!(!mute.is_active(1_000));
 
         let mut data = WorldData::default();
-        data.spawn = Some(SavedLocation::new("minecraft:overworld", [0.5, 64.0, 0.5], [0.0, 0.0]));
+        data.spawn = Some(SavedLocation::new(
+            "minecraft:overworld",
+            [0.5, 64.0, 0.5],
+            [0.0, 0.0],
+        ));
         let json = serde_json::to_string(&data).expect("serialize world data");
         let restored: WorldData = serde_json::from_str(&json).expect("deserialize world data");
         assert_eq!(restored.spawn, data.spawn);

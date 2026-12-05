@@ -74,7 +74,11 @@ pub fn cmd_fly(
     };
     let brand = &cfg.general.prefix;
     let Some(mut abilities) = target.abilities(host) else {
-        text_ui::reply(host, source, text_ui::error(brand, "无法读取玩家能力状态。"));
+        text_ui::reply(
+            host,
+            source,
+            text_ui::error(brand, "无法读取玩家能力状态。"),
+        );
         return;
     };
 
@@ -85,13 +89,20 @@ pub fn cmd_fly(
     let _ = target.set_abilities(host, abilities);
     let _ = target.entity().reset_fall_distance(host);
 
-    let status = if abilities.may_fly { "已开启" } else { "已关闭" };
+    let status = if abilities.may_fly {
+        "已开启"
+    } else {
+        "已关闭"
+    };
     let _ = target.tell(host, text_ui::success(brand, format!("飞行模式{status}。")));
     if is_other {
         text_ui::reply(
             host,
             source,
-            text_ui::success(brand, format!("已为 {target_name} 切换飞行模式：{status}。")),
+            text_ui::success(
+                brand,
+                format!("已为 {target_name} 切换飞行模式：{status}。"),
+            ),
         );
     }
 }
@@ -114,7 +125,11 @@ pub fn cmd_speed(
     } else if let CommandSource::Player { player, .. } = source {
         *player
     } else {
-        text_ui::reply(host, source, text_ui::error(brand, "控制台请指定目标玩家。"));
+        text_ui::reply(
+            host,
+            source,
+            text_ui::error(brand, "控制台请指定目标玩家。"),
+        );
         return;
     };
 
@@ -133,7 +148,10 @@ pub fn cmd_speed(
     text_ui::reply(
         host,
         source,
-        text_ui::success(brand, format!("已将 {name} 的{label}设为 {mult:.1}x（1.0 为原版默认）。")),
+        text_ui::success(
+            brand,
+            format!("已将 {name} 的{label}设为 {mult:.1}x（1.0 为原版默认）。"),
+        ),
     );
 }
 
@@ -177,12 +195,18 @@ pub fn cmd_god(
     };
 
     let status = if enabled { "已开启" } else { "已关闭" };
-    let _ = target.tell(host, text_ui::success(brand, format!("无敌模式 (God) {status}。")));
+    let _ = target.tell(
+        host,
+        text_ui::success(brand, format!("无敌模式 (God) {status}。")),
+    );
     if is_other {
         text_ui::reply(
             host,
             source,
-            text_ui::success(brand, format!("已为 {target_name} 切换无敌模式：{status}。")),
+            text_ui::success(
+                brand,
+                format!("已为 {target_name} 切换无敌模式：{status}。"),
+            ),
         );
     }
 }
@@ -206,9 +230,10 @@ pub fn cmd_heal(
             return;
         };
         if !caller.role.allow_heal && caller.op_level < 2 {
-            let _ = caller
-                .player
-                .tell(host, text_ui::error(brand, "你所在的身份组未开启 /heal 权限。"));
+            let _ = caller.player.tell(
+                host,
+                text_ui::error(brand, "你所在的身份组未开启 /heal 权限。"),
+            );
             return;
         }
         if !caller.role.bypass_cooldowns
@@ -245,10 +270,17 @@ pub fn cmd_heal(
     if let Some(caller) = self_caller
         && !caller.role.bypass_cooldowns
     {
-        state.set_cooldown(caller.uuid, CooldownKind::Heal, caller.role.heal_cooldown_secs);
+        state.set_cooldown(
+            caller.uuid,
+            CooldownKind::Heal,
+            caller.role.heal_cooldown_secs,
+        );
     }
 
-    let _ = target.tell(host, text_ui::success(brand, "生命值、饥饿度与状态已完全恢复！"));
+    let _ = target.tell(
+        host,
+        text_ui::success(brand, "生命值、饥饿度与状态已完全恢复！"),
+    );
     if is_other {
         text_ui::reply(
             host,
@@ -277,9 +309,10 @@ pub fn cmd_feed(
             return;
         };
         if !caller.role.allow_feed && caller.op_level < 2 {
-            let _ = caller
-                .player
-                .tell(host, text_ui::error(brand, "你所在的身份组未开启 /feed 权限。"));
+            let _ = caller.player.tell(
+                host,
+                text_ui::error(brand, "你所在的身份组未开启 /feed 权限。"),
+            );
             return;
         }
         if !caller.role.bypass_cooldowns
@@ -307,7 +340,11 @@ pub fn cmd_feed(
     if let Some(caller) = self_caller
         && !caller.role.bypass_cooldowns
     {
-        state.set_cooldown(caller.uuid, CooldownKind::Feed, caller.role.feed_cooldown_secs);
+        state.set_cooldown(
+            caller.uuid,
+            CooldownKind::Feed,
+            caller.role.feed_cooldown_secs,
+        );
     }
 
     let _ = target.tell(host, text_ui::success(brand, "饱食度与饱和度已补满！"));
@@ -370,9 +407,10 @@ pub fn cmd_repair(
     };
     let brand = &cfg.general.prefix;
     if !caller.role.allow_repair && caller.op_level < 2 {
-        let _ = caller
-            .player
-            .tell(host, text_ui::error(brand, "你所在的身份组未开启 /repair 权限。"));
+        let _ = caller.player.tell(
+            host,
+            text_ui::error(brand, "你所在的身份组未开启 /repair 权限。"),
+        );
         return;
     }
     if !caller.role.bypass_cooldowns
@@ -429,7 +467,10 @@ pub fn cmd_repair(
         }
         let _ = caller.player.tell(
             host,
-            text_ui::success(brand, format!("已成功修复全身与背包中的 {count} 件受损物品！")),
+            text_ui::success(
+                brand,
+                format!("已成功修复全身与背包中的 {count} 件受损物品！"),
+            ),
         );
     } else {
         let Some(selected) = caller.player.selected_slot(host) else {
@@ -437,9 +478,10 @@ pub fn cmd_repair(
         };
         let slot_u32 = selected as u32;
         let Some((_, mut stack)) = slots.into_iter().find(|(s, _)| *s == slot_u32) else {
-            let _ = caller
-                .player
-                .tell(host, text_ui::warn(brand, "请先在主手中持有需要修复的物品。"));
+            let _ = caller.player.tell(
+                host,
+                text_ui::warn(brand, "请先在主手中持有需要修复的物品。"),
+            );
             return;
         };
         if !stack.is_damaged() {
@@ -450,7 +492,10 @@ pub fn cmd_repair(
         }
         let item_id = stack.item().id(host);
         stack.clear_damage();
-        match caller.player.set_inventory_slot(host, slot_u32, Some(stack)) {
+        match caller
+            .player
+            .set_inventory_slot(host, slot_u32, Some(stack))
+        {
             Ok(()) => {
                 if !caller.role.bypass_cooldowns {
                     state.set_cooldown(
@@ -484,9 +529,10 @@ pub fn cmd_hat(
     };
     let brand = &cfg.general.prefix;
     if !caller.role.allow_hat {
-        let _ = caller
-            .player
-            .tell(host, text_ui::error(brand, "你所在的身份组未开启 /hat 权限。"));
+        let _ = caller.player.tell(
+            host,
+            text_ui::error(brand, "你所在的身份组未开启 /hat 权限。"),
+        );
         return;
     }
 
@@ -509,9 +555,10 @@ pub fn cmd_hat(
     }
 
     let Some(new_hat) = hand_stack else {
-        let _ = caller
-            .player
-            .tell(host, text_ui::warn(brand, "请先在主手中拿着想要戴在头上的物品！"));
+        let _ = caller.player.tell(
+            host,
+            text_ui::warn(brand, "请先在主手中拿着想要戴在头上的物品！"),
+        );
         return;
     };
 
@@ -548,9 +595,10 @@ pub fn cmd_trash(
     };
     let brand = &cfg.general.prefix;
     if !caller.role.allow_trash {
-        let _ = caller
-            .player
-            .tell(host, text_ui::error(brand, "你所在的身份组未开启 /trash 权限。"));
+        let _ = caller.player.tell(
+            host,
+            text_ui::error(brand, "你所在的身份组未开启 /trash 权限。"),
+        );
         return;
     }
 
@@ -615,9 +663,10 @@ pub fn cmd_ec(
     };
     let brand = &cfg.general.prefix;
     if !caller.role.allow_ec {
-        let _ = caller
-            .player
-            .tell(host, text_ui::error(brand, "你所在的身份组未开启便携末影箱 /ec 权限。"));
+        let _ = caller.player.tell(
+            host,
+            text_ui::error(brand, "你所在的身份组未开启便携末影箱 /ec 权限。"),
+        );
         return;
     }
 
@@ -637,9 +686,10 @@ pub fn cmd_ec(
                 return;
             };
             let Some((_, expected)) = entries.into_iter().find(|(s, _)| *s == slot) else {
-                let _ = caller
-                    .player
-                    .tell(host, text_ui::warn(brand, format!("末影箱槽位 #{slot} 为空。")));
+                let _ = caller.player.tell(
+                    host,
+                    text_ui::warn(brand, format!("末影箱槽位 #{slot} 为空。")),
+                );
                 return;
             };
             let item_id = expected.item().id(host);
@@ -677,9 +727,10 @@ pub fn cmd_ec(
                 .inventory_slots(host)
                 .and_then(|s| s.into_iter().find(|(idx, _)| *idx == hand_slot))
             else {
-                let _ = caller
-                    .player
-                    .tell(host, text_ui::warn(brand, "请先在主手中持有要存入末影箱的物品。"));
+                let _ = caller.player.tell(
+                    host,
+                    text_ui::warn(brand, "请先在主手中持有要存入末影箱的物品。"),
+                );
                 return;
             };
             let item_id = expected.item().id(host);
@@ -708,7 +759,10 @@ pub fn cmd_ec(
                     .player
                     .set_ender_chest_slot(host, target_slot, Some(expected))
                     .is_ok()
-                    && caller.player.set_inventory_slot(host, hand_slot, None).is_ok()
+                    && caller
+                        .player
+                        .set_inventory_slot(host, hand_slot, None)
+                        .is_ok()
                 {
                     let _ = caller.player.tell(
                         host,
@@ -760,7 +814,10 @@ pub fn cmd_ec(
             if entries.is_empty() {
                 let _ = caller.player.tell(
                     host,
-                    text_ui::colored("  （末影箱为空，主手持物输入 /ec put 即可存入）", COLOR_MUTED),
+                    text_ui::colored(
+                        "  （末影箱为空，主手持物输入 /ec put 即可存入）",
+                        COLOR_MUTED,
+                    ),
                 );
                 return;
             }
@@ -822,7 +879,10 @@ pub fn cmd_station(
         return;
     };
 
-    if let Err(err) = caller.player.open_station(host, menu_key, Vec::new(), Vec::new()) {
+    if let Err(err) = caller
+        .player
+        .open_station(host, menu_key, Vec::new(), Vec::new())
+    {
         let _ = caller.player.tell(
             host,
             text_ui::error(brand, format!("无法打开{label}: {err:?}")),
@@ -842,9 +902,10 @@ pub fn cmd_near(
     };
     let brand = &cfg.general.prefix;
     if !caller.role.allow_near {
-        let _ = caller
-            .player
-            .tell(host, text_ui::error(brand, "你所在的身份组未开启 /near 权限。"));
+        let _ = caller.player.tell(
+            host,
+            text_ui::error(brand, "你所在的身份组未开启 /near 权限。"),
+        );
         return;
     }
 
@@ -902,7 +963,11 @@ pub fn cmd_near(
         host,
         text_ui::info(
             brand,
-            format!("周围 {radius:.0} 格内的玩家 ({}): {}", nearby.len(), summary.join("，")),
+            format!(
+                "周围 {radius:.0} 格内的玩家 ({}): {}",
+                nearby.len(),
+                summary.join("，")
+            ),
         ),
     );
 }
@@ -942,7 +1007,10 @@ pub fn cmd_suicide(host: &mut dyn ServerHost, source: &CommandSource, cfg: &Scex
     if !killed && let Some(living) = host.living(entity) {
         let _ = living.set_health(host, 0.0);
     }
-    let _ = player.tell(host, text_ui::info(brand, "你选择了自尽（可使用 /back 返回死亡点）。"));
+    let _ = player.tell(
+        host,
+        text_ui::info(brand, "你选择了自尽（可使用 /back 返回死亡点）。"),
+    );
 }
 
 pub fn cmd_afk(
@@ -988,9 +1056,10 @@ pub fn cmd_afk(
                 format!("* {} 进入了挂机状态{suffix}。", caller.name),
             ));
         } else {
-            let _ = caller
-                .player
-                .tell(host, text_ui::info(brand, format!("你已进入挂机状态{suffix}。")));
+            let _ = caller.player.tell(
+                host,
+                text_ui::info(brand, format!("你已进入挂机状态{suffix}。")),
+            );
         }
     } else if cfg.afk.broadcast_afk && !state.vanished_players.contains(&caller.uuid) {
         let _ = host.messages().broadcast(text_ui::info(
@@ -1016,9 +1085,10 @@ pub fn cmd_nick(
     };
     let brand = &cfg.general.prefix;
     if !caller.role.allow_nick {
-        let _ = caller
-            .player
-            .tell(host, text_ui::error(brand, "你所在的身份组未开启 /nick 权限。"));
+        let _ = caller.player.tell(
+            host,
+            text_ui::error(brand, "你所在的身份组未开启 /nick 权限。"),
+        );
         return;
     }
 
@@ -1037,20 +1107,25 @@ pub fn cmd_nick(
     }
 
     if raw.chars().count() > 24 || raw.chars().any(char::is_control) {
-        let _ = caller
-            .player
-            .tell(host, text_ui::error(brand, "昵称长度需在 1 ~ 24 个字符以内且不含控制字符。"));
+        let _ = caller.player.tell(
+            host,
+            text_ui::error(brand, "昵称长度需在 1 ~ 24 个字符以内且不含控制字符。"),
+        );
         return;
     }
 
     let _ = caller.player.set_nickname(host, Some(raw));
-    let _ = caller
-        .player
-        .set_list_name(host, Some(text_ui::colored(format!("~{raw}"), COLOR_ACCENT)));
+    let _ = caller.player.set_list_name(
+        host,
+        Some(text_ui::colored(format!("~{raw}"), COLOR_ACCENT)),
+    );
     state.world.nicknames.insert(uuid_key, raw.to_owned());
     let _ = state.world.save(host);
     let _ = caller.player.tell(
         host,
-        text_ui::success(brand, format!("你的显示昵称已设为 `{raw}`（输入 `/nick off` 重置）。")),
+        text_ui::success(
+            brand,
+            format!("你的显示昵称已设为 `{raw}`（输入 `/nick off` 重置）。"),
+        ),
     );
 }

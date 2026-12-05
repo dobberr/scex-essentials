@@ -115,9 +115,7 @@ impl Hooks for ScexEssentials {
 
         // Any non-/afk command counts as player activity
         let is_afk_cmd = event.command.literals.first().map(String::as_str) == Some("afk");
-        if !is_afk_cmd
-            && let CommandSource::Player { player, .. } = event.source
-        {
+        if !is_afk_cmd && let CommandSource::Player { player, .. } = event.source {
             let uuid = player.uuid();
             if state.record_activity(uuid).is_some() {
                 let name = player.name(host).unwrap_or_else(|| format_uuid(uuid));
@@ -186,7 +184,9 @@ impl Hooks for ScexEssentials {
                         is_afk: false,
                         reason: None,
                     });
-                    if !entry.is_afk && now_tick.saturating_sub(entry.last_active_tick) >= threshold_ticks {
+                    if !entry.is_afk
+                        && now_tick.saturating_sub(entry.last_active_tick) >= threshold_ticks
+                    {
                         entry.is_afk = true;
                         entry.reason = None;
                         let vanished = state.vanished_players.contains(&uuid);
@@ -202,7 +202,10 @@ impl Hooks for ScexEssentials {
                         } else {
                             let _ = p.tell(
                                 host,
-                                text_ui::info(&cfg.general.prefix, "你因长时间未操作已进入挂机状态。"),
+                                text_ui::info(
+                                    &cfg.general.prefix,
+                                    "你因长时间未操作已进入挂机状态。",
+                                ),
                             );
                         }
                     }
@@ -268,8 +271,10 @@ impl Hooks for ScexEssentials {
                 && let Some(nick) = state.world.nicknames.get(&uuid_key)
             {
                 let _ = player.set_nickname(host, Some(nick.as_str()));
-                let _ = player
-                    .set_list_name(host, Some(text_ui::colored(format!("~{nick}"), COLOR_ACCENT)));
+                let _ = player.set_list_name(
+                    host,
+                    Some(text_ui::colored(format!("~{nick}"), COLOR_ACCENT)),
+                );
             }
 
             let welcome = cfg.general.welcome_message.trim();
@@ -402,10 +407,8 @@ impl Hooks for ScexEssentials {
                                 format!("检测到移动，前往 {label} 的传送已取消。"),
                             ),
                         );
-                        let _ = player.action_bar(
-                            host,
-                            text_ui::colored("✖ 传送因移动已取消", COLOR_ERROR),
-                        );
+                        let _ = player
+                            .action_bar(host, text_ui::colored("✖ 传送因移动已取消", COLOR_ERROR));
                     }
                 }
             }
