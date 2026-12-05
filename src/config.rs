@@ -56,6 +56,7 @@ max_near_radius = 512.0
 default_mob_sample_secs = 5
 
 # 权限组配置：按玩家显式绑定（player_roles）或 OP 等级（min_op_level）匹配最高优先级组
+# 不写 min_op_level 的组不会按 OP 等级自动匹配，只能通过 player_roles 或 /scex setrole 显式绑定
 [roles.default]
 priority = 10
 min_op_level = 0
@@ -185,6 +186,7 @@ allow_nick = true
 bypass_cooldowns = true
 
 # 显式指定玩家身份组（键可为带连字符 UUID 或小写玩家名，值为 roles 下的组名）
+# UUID 优先于玩家名；离线模式服务器上任何人都能用同名登录，请尽量写 UUID
 [player_roles]
 "#;
 
@@ -243,6 +245,8 @@ pub struct DiagnosticsConfig {
 #[serde(default)]
 pub struct RoleSpec {
     pub priority: i32,
+    /// Left out, the role is never matched by OP level, only bound explicitly.
+    #[serde(default)]
     pub min_op_level: Option<u8>,
     pub max_homes: usize,
     pub warmup_secs: u64,
@@ -476,13 +480,21 @@ impl ScexConfig {
         let uuid_bare = format!("{uuid:032x}");
         let lower_name = username.to_ascii_lowercase();
 
-        for map in [world_role_overrides, &self.player_roles] {
-            for key in [&uuid_hyphen, &uuid_bare, &lower_name] {
-                if let Some(role_name) = map.get(key)
-                    && let Some(spec) = self.roles.get(role_name)
-                {
-                    return (role_name.clone(), spec.clone());
-                }
+        // UUID bindings first, from either map; a name binding only from the config file, where
+        // the server owner wrote it. `/scex setrole` stores UUIDs only, so a name never carries a
+        // role over to whoever holds that name later.
+        let bindings = [
+            (world_role_overrides, &uuid_hyphen),
+            (world_role_overrides, &uuid_bare),
+            (&self.player_roles, &uuid_hyphen),
+            (&self.player_roles, &uuid_bare),
+            (&self.player_roles, &lower_name),
+        ];
+        for (map, key) in bindings {
+            if let Some(role_name) = map.get(key)
+                && let Some(spec) = self.roles.get(role_name)
+            {
+                return (role_name.clone(), spec.clone());
             }
         }
 
@@ -530,9 +542,34 @@ mod tests {
         assert_eq!(s4.max_homes, 100);
 
         let mut overrides = BTreeMap::new();
-        overrides.insert("steve".to_owned(), "vip".to_owned());
+        overrides.insert(format_uuid(1), "vip".to_owned());
         let (rv, sv) = cfg.resolve_role(1, "Steve", 0, &overrides);
         assert_eq!(rv, "vip");
         assert_eq!(sv.max_homes, 8);
+    }
+
+    #[test]
+    fn world_binding_by_name_does_not_pass_to_a_new_holder() {
+        let cfg = ScexConfig::parse_toml(DEFAULT_CONFIG_TOML).expect("valid default toml");
+        let mut overrides = BTreeMap::new();
+        overrides.insert("steve".to_owned(), "admin".to_owned());
+        let (role, _) = cfg.resolve_role(7, "Steve", 0, &overrides);
+        assert_eq!(role, "default");
+    }
+
+    #[test]
+    fn role_without_min_op_level_is_only_bound_explicitly() {
+        let text = format!("{DEFAULT_CONFIG_TOML}\n[roles.builder]\nallow_fly = true\n");
+        let cfg = ScexConfig::parse_toml(&text).expect("valid toml");
+        let empty = BTreeMap::new();
+        let (role, spec) = cfg.resolve_role(1, "Steve", 0, &empty);
+        assert_eq!(role, "default");
+        assert!(!spec.allow_fly);
+
+        let mut overrides = BTreeMap::new();
+        overrides.insert(format_uuid(1), "builder".to_owned());
+        let (role, spec) = cfg.resolve_role(1, "Steve", 0, &overrides);
+        assert_eq!(role, "builder");
+        assert!(spec.allow_fly);
     }
 }

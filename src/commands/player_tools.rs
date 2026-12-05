@@ -5,7 +5,7 @@
 
 use crate::commands::{arg_int, arg_number, arg_player, arg_string, require_player};
 use crate::config::ScexConfig;
-use crate::storage::{AfkState, CooldownKind, RuntimeState};
+use crate::storage::{AfkState, CooldownKind, PendingTrash, RuntimeState};
 use crate::text_ui::{
     self, COLOR_ACCENT, COLOR_ERROR, COLOR_HIGHLIGHT, COLOR_INFO, COLOR_MUTED, COLOR_SUCCESS,
     COLOR_WARN, format_duration_secs, format_uuid,
@@ -143,7 +143,16 @@ pub fn cmd_speed(
         abilities.walk_speed = (0.10 * mult).clamp(0.01, 1.0);
         "行走速度"
     };
+    let walk_speed = abilities.walk_speed;
     let _ = target.set_abilities(host, abilities);
+    if !fly {
+        // `walkingSpeed` only drives the client's field of view; the speed itself is the
+        // movement-speed attribute, which vanilla seeds from it only when the player loads.
+        if let Some(living) = host.living(target.entity()) {
+            let _ =
+                living.set_attribute_base(host, "minecraft:movement_speed", f64::from(walk_speed));
+        }
+    }
     let name = target.name(host).unwrap_or_default();
     text_ui::reply(
         host,
@@ -442,7 +451,7 @@ pub fn cmd_repair(
         let mut count = 0usize;
         for (slot, mut stack) in slots {
             if stack.is_damaged() {
-                stack.clear_damage();
+                stack.set_damage(0);
                 if caller
                     .player
                     .set_inventory_slot(host, slot, Some(stack))
@@ -491,7 +500,7 @@ pub fn cmd_repair(
             return;
         }
         let item_id = stack.item().id(host);
-        stack.clear_damage();
+        stack.set_damage(0);
         match caller
             .player
             .set_inventory_slot(host, slot_u32, Some(stack))
@@ -583,12 +592,15 @@ pub fn cmd_hat(
     }
 }
 
+/// How long a `/trash` prompt can be confirmed: 30 seconds.
+const TRASH_CONFIRM_TICKS: u64 = 600;
+
 pub fn cmd_trash(
     host: &mut dyn ServerHost,
     source: &CommandSource,
     cmd: &CommandInvocation,
     cfg: &ScexConfig,
-    state: &RuntimeState,
+    state: &mut RuntimeState,
 ) {
     let Some(caller) = require_player(host, source, cfg, state) else {
         return;
@@ -624,6 +636,15 @@ pub fn cmd_trash(
     let confirmed = arg_string(cmd, "confirm").is_some_and(|s| s.eq_ignore_ascii_case("confirm"));
 
     if !confirmed {
+        // Remember exactly what was shown, so the confirm destroys that stack and nothing else.
+        state.pending_trash.insert(
+            caller.uuid,
+            PendingTrash {
+                slot: hand_slot,
+                stack: stack.clone(),
+                expires_tick: state.current_tick.saturating_add(TRASH_CONFIRM_TICKS),
+            },
+        );
         let prompt = text_ui::prefix(brand)
             .append(text_ui::colored(
                 format!("即将永久销毁主手物品 `{item_id}` ×{count}："),
@@ -636,6 +657,21 @@ pub fn cmd_trash(
                 "永久销毁当前主手物品（不可恢复）",
             ));
         let _ = caller.player.tell(host, prompt);
+        return;
+    }
+
+    let pending = state.pending_trash.remove(&caller.uuid);
+    let matches = pending.is_some_and(|p| {
+        p.slot == hand_slot && p.stack == stack && state.current_tick <= p.expires_tick
+    });
+    if !matches {
+        let _ = caller.player.tell(
+            host,
+            text_ui::warn(
+                brand,
+                "主手物品与确认时不同或确认已过期，未销毁。请重新执行 /trash。",
+            ),
+        );
         return;
     }
 
@@ -1106,10 +1142,49 @@ pub fn cmd_nick(
         return;
     }
 
-    if raw.chars().count() > 24 || raw.chars().any(char::is_control) {
+    if raw.chars().count() > 24 || raw.chars().any(is_hidden_or_format_char) {
         let _ = caller.player.tell(
             host,
-            text_ui::error(brand, "昵称长度需在 1 ~ 24 个字符以内且不含控制字符。"),
+            text_ui::error(
+                brand,
+                "昵称长度需在 1 ~ 24 个字符以内，且不含控制、格式或不可见字符。",
+            ),
+        );
+        return;
+    }
+
+    if host.messages().text_allowed(raw) == Some(false) {
+        let _ = caller.player.tell(
+            host,
+            text_ui::error(brand, "该昵称未通过服务器的聊天过滤。"),
+        );
+        return;
+    }
+
+    // A nickname may not pass for another player: neither their name nor their nickname.
+    let own_name = caller.player.name(host).unwrap_or_default();
+    let taken_by_name = !raw.eq_ignore_ascii_case(&own_name)
+        && (host
+            .players()
+            .player_by_name(raw)
+            .is_some_and(|p| p.uuid() != caller.uuid)
+            || host
+                .profile_by_name(raw)
+                .is_some_and(|p| p.uuid != caller.uuid)
+            || state
+                .world
+                .seen_players
+                .iter()
+                .any(|(key, rec)| *key != uuid_key && rec.name.eq_ignore_ascii_case(raw)));
+    let taken_by_nick = state
+        .world
+        .nicknames
+        .iter()
+        .any(|(key, nick)| *key != uuid_key && nick.eq_ignore_ascii_case(raw));
+    if taken_by_name || taken_by_nick {
+        let _ = caller.player.tell(
+            host,
+            text_ui::error(brand, "该昵称与其他玩家的名字或昵称相同，不能使用。"),
         );
         return;
     }
@@ -1128,4 +1203,40 @@ pub fn cmd_nick(
             format!("你的显示昵称已设为 `{raw}`（输入 `/nick off` 重置）。"),
         ),
     );
+}
+
+/// Characters a nickname may not carry: control characters, the `§` format code, and the
+/// invisible or direction-changing ones that let a name look like another (zero-width spaces
+/// and joiners, bidi controls, soft hyphen, byte-order mark).
+fn is_hidden_or_format_char(c: char) -> bool {
+    c.is_control()
+        || matches!(
+            c,
+            '§' | '\u{00AD}'
+                | '\u{034F}'
+                | '\u{061C}'
+                | '\u{115F}'
+                | '\u{1160}'
+                | '\u{180E}'
+                | '\u{200B}'..='\u{200F}'
+                | '\u{202A}'..='\u{202E}'
+                | '\u{2060}'..='\u{206F}'
+                | '\u{3164}'
+                | '\u{FE00}'..='\u{FE0F}'
+                | '\u{FEFF}'
+                | '\u{FFA0}'
+        )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::is_hidden_or_format_char;
+
+    #[test]
+    fn nickname_refuses_invisible_and_format_characters() {
+        for c in ['\u{200B}', '\u{202E}', '\u{FEFF}', '\u{00AD}', '§', '\n'] {
+            assert!(is_hidden_or_format_char(c), "{c:?}");
+        }
+        assert!("小明_Steve-1".chars().all(|c| !is_hidden_or_format_char(c)));
+    }
 }

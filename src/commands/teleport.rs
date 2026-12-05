@@ -184,6 +184,33 @@ pub fn tick_pending_teleports(
             continue;
         };
 
+        // Checked against the start point every tick: `player_move` misses slow steps
+        // (sneaking, cobwebs) and is not heard at all while riding.
+        if cfg.teleport.cancel_warmup_on_move
+            && let Some(pending) = state.pending_teleports.get(&uuid)
+            && let Some(pos) = player.entity().position(host)
+        {
+            let d = [
+                pos[0] - pending.origin_pos[0],
+                pos[1] - pending.origin_pos[1],
+                pos[2] - pending.origin_pos[2],
+            ];
+            if d[0] * d[0] + d[1] * d[1] + d[2] * d[2] > 0.09 {
+                let label = pending.label.clone();
+                state.pending_teleports.remove(&uuid);
+                let _ = player.tell(
+                    host,
+                    text_ui::warn(
+                        &cfg.general.prefix,
+                        format!("检测到移动，前往 {label} 的传送已取消。"),
+                    ),
+                );
+                let _ =
+                    player.action_bar(host, text_ui::colored("✖ 传送因移动已取消", COLOR_ERROR));
+                continue;
+            }
+        }
+
         let due = state
             .pending_teleports
             .get(&uuid)
@@ -1076,12 +1103,8 @@ pub fn cmd_rtp(
     for _ in 0..attempts {
         let angle = rng.next_f64() * std::f64::consts::TAU;
         let dist = min_r + rng.next_f64() * (max_r - min_r);
-        let x = (center_x + angle.cos() * dist)
-            .clamp(border[0] + 4.0, border[2] - 4.0)
-            .floor() as i32;
-        let z = (center_z + angle.sin() * dist)
-            .clamp(border[1] + 4.0, border[3] - 4.0)
-            .floor() as i32;
+        let x = inside_border(center_x + angle.cos() * dist, border[0], border[2]).floor() as i32;
+        let z = inside_border(center_z + angle.sin() * dist, border[1], border[3]).floor() as i32;
         if let Some(y) = find_safe_surface_y(host, level, x, z) {
             found = Some(SavedLocation::new(
                 dim.clone(),
@@ -1097,12 +1120,10 @@ pub fn cmd_rtp(
         for _ in 0..attempts {
             let angle = rng.next_f64() * std::f64::consts::TAU;
             let dist = 48.0 + rng.next_f64() * 144.0;
-            let x = (player_pos[0] + angle.cos() * dist)
-                .clamp(border[0] + 4.0, border[2] - 4.0)
-                .floor() as i32;
-            let z = (player_pos[2] + angle.sin() * dist)
-                .clamp(border[1] + 4.0, border[3] - 4.0)
-                .floor() as i32;
+            let x = inside_border(player_pos[0] + angle.cos() * dist, border[0], border[2]).floor()
+                as i32;
+            let z = inside_border(player_pos[2] + angle.sin() * dist, border[1], border[3]).floor()
+                as i32;
             if let Some(y) = find_safe_surface_y(host, level, x, z) {
                 found = Some(SavedLocation::new(
                     dim.clone(),
@@ -1271,5 +1292,29 @@ impl SplitMix64 {
 
     fn next_f64(&mut self) -> f64 {
         ((self.next_u64() >> 11) as f64) * (1.0 / ((1u64 << 53) as f64))
+    }
+}
+
+/// Keeps `v` at least 4 blocks inside the border `[lo, hi]`, or at its middle when the border is
+/// too narrow for that (`f64::clamp` panics when its bounds cross).
+fn inside_border(v: f64, lo: f64, hi: f64) -> f64 {
+    let (min, max) = (lo + 4.0, hi - 4.0);
+    if min <= max {
+        v.clamp(min, max)
+    } else {
+        (lo + hi) / 2.0
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::inside_border;
+
+    #[test]
+    fn rtp_point_stays_inside_a_border_narrower_than_its_margin() {
+        // `/worldborder set 6` centred on 0: the 4-block margin crosses, which used to panic.
+        assert_eq!(inside_border(100.0, -3.0, 3.0), 0.0);
+        assert_eq!(inside_border(100.0, -50.0, 50.0), 46.0);
+        assert_eq!(inside_border(-100.0, -50.0, 50.0), -46.0);
     }
 }

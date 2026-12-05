@@ -385,6 +385,8 @@ pub fn cmd_freeze(
         );
     } else {
         state.frozen_players.insert(uuid);
+        state.pending_teleports.remove(&uuid);
+        let _ = target.entity().stop_riding(host);
         let _ = target.entity().set_velocity(host, [0.0, 0.0, 0.0]);
         let _ = target.tell(
             host,

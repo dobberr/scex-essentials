@@ -337,32 +337,17 @@ fn handle_scex_root(
             );
         }
         Some("reload") => {
-            match mod_api::ConfigPath::new(crate::config::CONFIG_FILE_NAME)
-                .map_err(|e| e.to_string())
-                .and_then(|p| host.config_files().read(&p).map_err(|e| e.to_string()))
-                .and_then(|bytes| String::from_utf8(bytes).map_err(|e| e.to_string()))
-                .and_then(|text| ScexConfig::parse_toml(&text))
-            {
-                Ok(new_cfg) => {
-                    *cfg = new_cfg;
-                    state.world = crate::storage::WorldData::load(host);
-                    text_ui::reply(
-                        host,
-                        source,
-                        text_ui::success(&cfg.general.prefix, "配置与世界数据已热重载成功。"),
-                    );
-                }
-                Err(err) => {
-                    text_ui::reply(
-                        host,
-                        source,
-                        text_ui::error(
-                            &brand,
-                            format!("重载 scex_essentials.toml 失败（保留原配置）: {err}"),
-                        ),
-                    );
-                }
-            }
+            // The game re-reads the config file by itself when it changes on disk (the world's
+            // `serverconfig/` copy when there is one), so this only re-reads the world data.
+            state.world = crate::storage::WorldData::load(host);
+            let msg = match &state.world.load_error {
+                None => text_ui::success(
+                    &cfg.general.prefix,
+                    "世界数据已重新读取。配置文件保存后会自动生效，无需重载。",
+                ),
+                Some(err) => text_ui::error(&brand, format!("世界数据读取失败，写入已暂停: {err}")),
+            };
+            text_ui::reply(host, source, msg);
         }
         Some("setrole") => {
             let Some(target_q) = arg_string(cmd, "target") else {
@@ -383,18 +368,25 @@ fn handle_scex_root(
                 );
                 return;
             }
-            let key =
-                if let Some((uuid, display)) = state.world.resolve_known_player(host, target_q) {
-                    let k = format_uuid(uuid);
-                    state.world.role_overrides.insert(k, role_name.to_owned());
-                    let _ = state.world.save(host);
-                    display
-                } else {
-                    let k = target_q.to_ascii_lowercase();
-                    state.world.role_overrides.insert(k, role_name.to_owned());
-                    let _ = state.world.save(host);
-                    target_q.to_owned()
-                };
+            // Bound by UUID only: a name binding would pass to whoever holds the name later.
+            let Some((uuid, key)) = state.world.resolve_known_player(host, target_q) else {
+                text_ui::reply(
+                    host,
+                    source,
+                    text_ui::error(
+                        &brand,
+                        format!(
+                            "找不到玩家 {target_q} 的 UUID。请在其进过服后再绑定，或直接填写 UUID。"
+                        ),
+                    ),
+                );
+                return;
+            };
+            state
+                .world
+                .role_overrides
+                .insert(format_uuid(uuid), role_name.to_owned());
+            let _ = state.world.save(host);
             text_ui::reply(
                 host,
                 source,
