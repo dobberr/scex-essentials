@@ -6,57 +6,57 @@ use std::collections::BTreeMap;
 
 pub const CONFIG_FILE_NAME: &str = "scex_essentials.toml";
 
-pub const DEFAULT_CONFIG_TOML: &str = r#"# SCEX Essentials 服务端配置文件
-# 支持热重载：修改保存后自动生效，或执行 `/scex reload`
+pub const DEFAULT_CONFIG_TOML: &str = r#"# SCEX Essentials server configuration file
+# Hot reload supported: changes take effect after saving, or run `/scex reload`
 
 [general]
-# 聊天消息前缀品牌名
+# Brand name used as the chat message prefix
 prefix = "SCEX"
-# 新玩家首次进服或玩家重连时，是否强制使用 `/setspawn` 设定的出生点（默认仅在无床/重生锚或执行 `/spawn` 时使用）
+# Whether to force the spawn point set with `/setspawn` for first-time or rejoining players (by default it is only used when there is no bed/respawn anchor, or when running `/spawn`)
 force_spawn_on_join = false
-# 玩家进服欢迎语（留空则不发送）
-welcome_message = "欢迎来到服务器！输入 /scex help 查看实用指令。"
-# 登录时自动恢复玩家通过 /nick 设置的昵称
+# Welcome message shown on join (leave empty to disable)
+welcome_message = "Welcome to the server! Run /scex help to see the available commands."
+# Restore nicknames set with /nick when the player logs in
 restore_nickname_on_join = true
 
 [teleport]
-# /tpa 与 /tpahere 请求超时秒数
+# Seconds before /tpa and /tpahere requests expire
 tpa_expire_secs = 60
-# 传送读条期间移动是否打断传送
+# Whether moving interrupts a teleport warmup
 cancel_warmup_on_move = true
-# 传送读条期间受到伤害是否打断传送
+# Whether taking damage interrupts a teleport warmup
 cancel_warmup_on_damage = true
-# 传送前是否自动记录 /back 返回点
+# Whether to record a /back location before teleporting
 record_back_on_teleport = true
-# 玩家死亡时是否自动记录死亡点到 /back
+# Whether to record the death location for /back when a player dies
 record_back_on_death = true
-# /rtp 随机传送最小与最大半径（以世界边界中心或出生点为基准）
+# Minimum and maximum radius for /rtp (relative to the world border center or spawn point)
 rtp_min_radius = 256
 rtp_max_radius = 4096
-# /rtp 最大安全落点搜索次数（仅在已加载区块或实体随机落点范围内安全搜索，避免卡服）
+# Maximum attempts to find a safe /rtp landing spot (searches only within loaded chunks or safe randomized spots to avoid lagging the server)
 rtp_max_attempts = 24
-# 允许执行 /rtp 的维度列表
+# Dimensions where /rtp is allowed
 rtp_allowed_dimensions = ["minecraft:overworld"]
 
 [afk]
-# 是否启用挂机检测与 /afk
+# Enable AFK detection and /afk
 enabled = true
-# 无操作自动进入挂机状态的秒数（0 表示关闭自动挂机）
+# Seconds of inactivity before automatically entering AFK (0 disables auto-AFK)
 auto_afk_secs = 300
-# 进入/退出挂机时是否全服广播
+# Whether entering/leaving AFK is broadcast to the whole server
 broadcast_afk = true
-# 挂机玩家是否不计入跳过夜晚睡眠人数统计
+# Whether AFK players are excluded from the sleeping count that skips the night
 ignore_sleeping = true
 
 [diagnostics]
-# /near 默认搜索半径与最大允许半径（格）
+# Default and maximum allowed search radius for /near (blocks)
 default_near_radius = 128.0
 max_near_radius = 512.0
-# /tps sample 默认生物耗时采样时长（秒）
+# Default mob tick sampling duration for /tps sample (seconds)
 default_mob_sample_secs = 5
 
-# 权限组配置：按玩家显式绑定（player_roles）或 OP 等级（min_op_level）匹配最高优先级组
-# 不写 min_op_level 的组不会按 OP 等级自动匹配，只能通过 player_roles 或 /scex setrole 显式绑定
+# Role configuration: match the highest-priority role by explicit player binding (player_roles) or OP level (min_op_level)
+# Roles without min_op_level are never matched by OP level; bind them explicitly with player_roles or /scex setrole
 [roles.default]
 priority = 10
 min_op_level = 0
@@ -185,8 +185,8 @@ allow_ext = true
 allow_nick = true
 bypass_cooldowns = true
 
-# 显式指定玩家身份组（键可为带连字符 UUID 或小写玩家名，值为 roles 下的组名）
-# UUID 优先于玩家名；离线模式服务器上任何人都能用同名登录，请尽量写 UUID
+# Explicit player role bindings (key: hyphenated UUID or lowercase player name; value: a role name under roles)
+# UUIDs take precedence over player names; on offline-mode servers anyone can log in with the same name, so prefer UUIDs
 [player_roles]
 "#;
 
@@ -283,7 +283,8 @@ impl Default for GeneralConfig {
         Self {
             prefix: "SCEX".to_owned(),
             force_spawn_on_join: false,
-            welcome_message: "欢迎来到服务器！输入 /scex help 查看实用指令。".to_owned(),
+            welcome_message: "Welcome to the server! Run /scex help to see the available commands."
+                .to_owned(),
             restore_nickname_on_join: true,
         }
     }

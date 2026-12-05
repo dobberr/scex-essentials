@@ -19,23 +19,23 @@ pub fn build_commands() -> Vec<Command> {
         Command::new("scex"),
         Command::new("scex help"),
         Command::new("scex info"),
-        Command::op("scex reload", 2).denied_message("[SCEX] 权限不足：需要管理员权限。"),
+        Command::op("scex reload", 2).denied_message("[SCEX] Insufficient permissions: administrator permission required."),
         Command::op("scex setrole <target:word> <role:word>", 3)
-            .denied_message("[SCEX] 权限不足：需要管理员权限。"),
+            .denied_message("[SCEX] Insufficient permissions: administrator permission required."),
         Command::op("scex clearrole <target:word>", 3)
-            .denied_message("[SCEX] 权限不足：需要管理员权限。"),
+            .denied_message("[SCEX] Insufficient permissions: administrator permission required."),
         // Homes
         Command::new("sethome [name:word]"),
         Command::new("home [name:word]"),
         Command::new("delhome <name:word>"),
         Command::new("homes"),
         // Warps
-        Command::op("setwarp <name:word>", 2).denied_message("[SCEX] 权限不足：需要管理员权限。"),
-        Command::op("delwarp <name:word>", 2).denied_message("[SCEX] 权限不足：需要管理员权限。"),
+        Command::op("setwarp <name:word>", 2).denied_message("[SCEX] Insufficient permissions: administrator permission required."),
+        Command::op("delwarp <name:word>", 2).denied_message("[SCEX] Insufficient permissions: administrator permission required."),
         Command::new("warp [name:word]"),
         Command::new("warps"),
         // Spawn
-        Command::op("setspawn", 2).denied_message("[SCEX] 权限不足：需要管理员权限。"),
+        Command::op("setspawn", 2).denied_message("[SCEX] Insufficient permissions: administrator permission required."),
         Command::new("spawn"),
         // TPA suite
         Command::new("tpa <target:player>"),
@@ -79,23 +79,23 @@ pub fn build_commands() -> Vec<Command> {
         Command::new("nick [nickname:text]"),
         Command::new("seen <target:word>"),
         // Moderation, online/offline inventory inspection & server diagnostics
-        Command::op("invsee <target:word>", 2).denied_message("[SCEX] 权限不足：需要管理员权限。"),
+        Command::op("invsee <target:word>", 2).denied_message("[SCEX] Insufficient permissions: administrator permission required."),
         Command::op("invsee <target:word> take <slot:integer>", 2),
         Command::op("invsee <target:word> give", 2),
         Command::op("invsee <target:word> clear <slot:integer>", 2),
         Command::op("endersee <target:word>", 2)
-            .denied_message("[SCEX] 权限不足：需要管理员权限。"),
+            .denied_message("[SCEX] Insufficient permissions: administrator permission required."),
         Command::op("endersee <target:word> take <slot:integer>", 2),
         Command::op("endersee <target:word> give", 2),
         Command::op("endersee <target:word> clear <slot:integer>", 2),
         Command::op("vanish [target:player]", 2)
-            .denied_message("[SCEX] 权限不足：需要管理员权限。"),
+            .denied_message("[SCEX] Insufficient permissions: administrator permission required."),
         Command::op("freeze <target:player>", 2)
-            .denied_message("[SCEX] 权限不足：需要管理员权限。"),
+            .denied_message("[SCEX] Insufficient permissions: administrator permission required."),
         Command::op("mute <target:word> [minutes:integer] [reason:text]", 2)
-            .denied_message("[SCEX] 权限不足：需要管理员权限。"),
-        Command::op("unmute <target:word>", 2).denied_message("[SCEX] 权限不足：需要管理员权限。"),
-        Command::op("mutelist", 2).denied_message("[SCEX] 权限不足：需要管理员权限。"),
+            .denied_message("[SCEX] Insufficient permissions: administrator permission required."),
+        Command::op("unmute <target:word>", 2).denied_message("[SCEX] Insufficient permissions: administrator permission required."),
+        Command::op("mutelist", 2).denied_message("[SCEX] Insufficient permissions: administrator permission required."),
         Command::new("tps"),
         Command::op("tps sample [seconds:integer]", 2),
     ]
@@ -140,7 +140,7 @@ pub fn require_player(
             text_ui::reply(
                 host,
                 source,
-                text_ui::error(&cfg.general.prefix, "该指令仅限在线玩家在游戏内执行。"),
+                text_ui::error(&cfg.general.prefix, "This command can only be run in-game by an online player."),
             );
             None
         }
@@ -227,13 +227,13 @@ pub fn dispatch(
         "trash" => player_tools::cmd_trash(host, source, cmd, cfg, state),
         "ec" => player_tools::cmd_ec(host, source, cmd, cfg, state),
         "craft" => {
-            player_tools::cmd_station(host, source, cfg, state, "minecraft:crafting", "便携工作台")
+            player_tools::cmd_station(host, source, cfg, state, "minecraft:crafting", "Portable Crafting Table")
         }
         "anvil" => {
-            player_tools::cmd_station(host, source, cfg, state, "minecraft:anvil", "便携铁砧")
+            player_tools::cmd_station(host, source, cfg, state, "minecraft:anvil", "Portable Anvil")
         }
         "grindstone" => {
-            player_tools::cmd_station(host, source, cfg, state, "minecraft:grindstone", "便携砂轮")
+            player_tools::cmd_station(host, source, cfg, state, "minecraft:grindstone", "Portable Grindstone")
         }
         "stonecutter" => player_tools::cmd_station(
             host,
@@ -241,10 +241,10 @@ pub fn dispatch(
             cfg,
             state,
             "minecraft:stonecutter",
-            "便携切石机",
+            "Portable Stonecutter",
         ),
         "smithing" => {
-            player_tools::cmd_station(host, source, cfg, state, "minecraft:smithing", "便携锻造台")
+            player_tools::cmd_station(host, source, cfg, state, "minecraft:smithing", "Portable Smithing Table")
         }
         "near" => player_tools::cmd_near(host, source, cmd, cfg, state),
         "suicide" => player_tools::cmd_suicide(host, source, cfg),
@@ -277,27 +277,27 @@ fn handle_scex_root(
         None | Some("help") => {
             let lines = [
                 (
-                    "传送系统",
+                    "Teleportation",
                     "/sethome /home /delhome /homes /warp /warps /spawn /tpa /tpahere /tpaccept /tpdeny /back /rtp /top",
                 ),
                 (
-                    "玩家工具",
+                    "Player tools",
                     "/hat /trash /ec /craft /anvil /grindstone /stonecutter /smithing /near /afk /nick /suicide",
                 ),
                 (
-                    "进阶能力",
+                    "Advanced abilities",
                     "/fly /god /heal /feed /ext /repair [all] /flyspeed /walkspeed",
                 ),
                 (
-                    "管理诊断",
-                    "/invsee /endersee (含离线) /vanish /freeze /mute /unmute /seen /tps [sample] /scex reload",
+                    "Administration & diagnostics",
+                    "/invsee /endersee (incl. offline) /vanish /freeze /mute /unmute /seen /tps [sample] /scex reload",
                 ),
             ];
             text_ui::reply(
                 host,
                 source,
                 text_ui::prefix(&brand).append(text_ui::bold(
-                    "SCEX Essentials v0.1.0 指令速览",
+                    "SCEX Essentials v0.1.0 command overview",
                     COLOR_HIGHLIGHT,
                 )),
             );
@@ -316,11 +316,11 @@ fn handle_scex_root(
                 let op = player.permission_level(host).unwrap_or(permission.level());
                 let (rname, rspec) = cfg.resolve_role(uuid, &name, op, &state.world.role_overrides);
                 format!(
-                    "当前身份组: {rname} (家上限: {}, 读条: {}s)",
+                    "Current role: {rname} (home limit: {}, warmup: {}s)",
                     rspec.max_homes, rspec.warmup_secs
                 )
             } else {
-                "当前身份: 控制台 (Console)".to_owned()
+                "Current identity: Console".to_owned()
             };
             let h_ver = host.horizon_version();
             let g_ver = host.game_version();
@@ -330,7 +330,7 @@ fn handle_scex_root(
                 text_ui::info(
                     &brand,
                     format!(
-                        "Horizon {h_ver} (MC {g_ver}) | 已加载地标: {} | {role_summary}",
+                        "Horizon {h_ver} (MC {g_ver}) | Loaded warps: {} | {role_summary}",
                         state.world.warps.len()
                     ),
                 ),
@@ -343,9 +343,9 @@ fn handle_scex_root(
             let msg = match &state.world.load_error {
                 None => text_ui::success(
                     &cfg.general.prefix,
-                    "世界数据已重新读取。配置文件保存后会自动生效，无需重载。",
+                    "World data reloaded. Config file changes take effect automatically after saving; no reload needed.",
                 ),
-                Some(err) => text_ui::error(&brand, format!("世界数据读取失败，写入已暂停: {err}")),
+                Some(err) => text_ui::error(&brand, format!("Failed to read world data, saving is paused: {err}")),
             };
             text_ui::reply(host, source, msg);
         }
@@ -363,7 +363,7 @@ fn handle_scex_root(
                     source,
                     text_ui::error(
                         &brand,
-                        format!("未知身份组 `{role_name}`，可用组: {}", valid.join(", ")),
+                        format!("Unknown role `{role_name}`; available roles: {}", valid.join(", ")),
                     ),
                 );
                 return;
@@ -376,7 +376,7 @@ fn handle_scex_root(
                     text_ui::error(
                         &brand,
                         format!(
-                            "找不到玩家 {target_q} 的 UUID。请在其进过服后再绑定，或直接填写 UUID。"
+                            "Could not find a UUID for player {target_q}. Bind them after they have joined once, or enter their UUID directly."
                         ),
                     ),
                 );
@@ -392,7 +392,7 @@ fn handle_scex_root(
                 source,
                 text_ui::success(
                     &brand,
-                    format!("已将玩家 {key} 绑定至身份组 `{role_name}`。"),
+                    format!("Bound player {key} to role `{role_name}`."),
                 ),
             );
         }
@@ -417,13 +417,13 @@ fn handle_scex_root(
                 text_ui::reply(
                     host,
                     source,
-                    text_ui::success(&brand, format!("已清除 {target_q} 的显式身份组覆盖。")),
+                    text_ui::success(&brand, format!("Cleared the explicit role override for {target_q}.")),
                 );
             } else {
                 text_ui::reply(
                     host,
                     source,
-                    text_ui::warn(&brand, format!("未找到 {target_q} 的身份组覆盖记录。")),
+                    text_ui::warn(&brand, format!("No role override found for {target_q}.")),
                 );
             }
         }

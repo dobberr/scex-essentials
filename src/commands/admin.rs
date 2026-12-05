@@ -33,7 +33,7 @@ pub fn cmd_invsee(
             text_ui::error(
                 brand,
                 format!(
-                    "未找到玩家 `{target_query}` 的在线/缓存/历史进服记录（也可直接输入 UUID）。"
+                    "No online, cached, or join-history record found for player `{target_query}` (you can also enter a UUID directly)."
                 ),
             ),
         );
@@ -47,9 +47,9 @@ pub fn cmd_invsee(
     };
     let cmd_root = if ender { "endersee" } else { "invsee" };
     let container_title = if ender {
-        "末影箱"
+        "Ender Chest"
     } else {
-        "背包与装备"
+        "inventory and equipment"
     };
 
     match cmd.literals.get(1).map(String::as_str) {
@@ -71,7 +71,7 @@ pub fn cmd_invsee(
                         host,
                         text_ui::error(
                             brand,
-                            format!("读取 {target_name} 的{container_title}失败: {err}"),
+                            format!("Failed to read {target_name}'s {container_title}: {err}"),
                         ),
                     );
                     return;
@@ -80,7 +80,7 @@ pub fn cmd_invsee(
             let Some(Some(expected)) = snapshot.slots.get(slot as usize).cloned() else {
                 let _ = caller.player.tell(
                     host,
-                    text_ui::warn(brand, format!("槽位 #{slot} 当前为空。")),
+                    text_ui::warn(brand, format!("Slot #{slot} is currently empty.")),
                 );
                 return;
             };
@@ -94,16 +94,16 @@ pub fn cmd_invsee(
             match host.server_move_inventory_stack(&req) {
                 Ok(()) => {
                     let mode_tag = if snapshot.online {
-                        "在线"
+                        "online"
                     } else {
-                        "离线存档"
+                        "offline save"
                     };
                     let _ = caller.player.tell(
                         host,
                         text_ui::success(
                             brand,
                             format!(
-                                "已从 {target_name} ({mode_tag}) 的{container_title} #{slot} 取出 `{item_id}` ×{count}。"
+                                "Took `{item_id}` ×{count} from {target_name}'s ({mode_tag}) {container_title} slot #{slot}."
                             ),
                         ),
                     );
@@ -111,7 +111,7 @@ pub fn cmd_invsee(
                 Err(err) => {
                     let _ = caller
                         .player
-                        .tell(host, text_ui::error(brand, format!("移动物品失败: {err}")));
+                        .tell(host, text_ui::error(brand, format!("Failed to move item: {err}")));
                 }
             }
         }
@@ -130,7 +130,7 @@ pub fn cmd_invsee(
             else {
                 let _ = caller.player.tell(
                     host,
-                    text_ui::warn(brand, "请先在主手中持有要放入目标玩家容器的物品。"),
+                    text_ui::warn(brand, "Hold the item you want to put into the target player's container in your main hand first."),
                 );
                 return;
             };
@@ -147,14 +147,14 @@ pub fn cmd_invsee(
                         host,
                         text_ui::success(
                             brand,
-                            format!("已将主手 `{item_id}` ×{count} 放入 {target_name} 的{container_title}。"),
+                            format!("Put main-hand `{item_id}` ×{count} into {target_name}'s {container_title}."),
                         ),
                     );
                 }
                 Err(err) => {
                     let _ = caller
                         .player
-                        .tell(host, text_ui::error(brand, format!("放入物品失败: {err}")));
+                        .tell(host, text_ui::error(brand, format!("Failed to put item: {err}")));
                 }
             }
         }
@@ -173,7 +173,7 @@ pub fn cmd_invsee(
                     text_ui::warn(
                         brand,
                         format!(
-                            "{target_name} 当前离线；为保证存档安全，请先使用 `/{cmd_root} {target_name} take {slot}` 取出后再 `/trash`。"
+                            "{target_name} is offline; to keep the save safe, first take the item with `/{cmd_root} {target_name} take {slot}`, then `/trash` it."
                         ),
                     ),
                 );
@@ -190,13 +190,13 @@ pub fn cmd_invsee(
                     source,
                     text_ui::success(
                         brand,
-                        format!("已清空在线玩家 {target_name} 的{container_title}槽位 #{slot}。"),
+                        format!("Cleared {container_title} slot #{slot} for online player {target_name}."),
                     ),
                 ),
                 Err(err) => text_ui::reply(
                     host,
                     source,
-                    text_ui::error(brand, format!("清空槽位失败: {err:?}")),
+                    text_ui::error(brand, format!("Failed to clear slot: {err:?}")),
                 ),
             }
         }
@@ -209,7 +209,7 @@ pub fn cmd_invsee(
                         source,
                         text_ui::error(
                             brand,
-                            format!("无法读取 {target_name} 的{container_title}: {err}"),
+                            format!("Could not read {target_name}'s {container_title}: {err}"),
                         ),
                     );
                     return;
@@ -217,9 +217,9 @@ pub fn cmd_invsee(
             };
 
             let status_badge = if snapshot.online {
-                "[在线]"
+                "[Online]"
             } else {
-                "[离线存档]"
+                "[Offline Save]"
             };
             let badge_color = if snapshot.online {
                 COLOR_SUCCESS
@@ -236,19 +236,19 @@ pub fn cmd_invsee(
 
             let header = text_ui::prefix(brand)
                 .append(text_ui::bold(
-                    format!("{target_name} 的{container_title} "),
+                    format!("{target_name}'s {container_title} "),
                     COLOR_HIGHLIGHT,
                 ))
                 .append(text_ui::bold(status_badge, badge_color))
                 .append(text_ui::colored(
-                    format!(" ({}/{} 格非空) ", non_empty.len(), snapshot.slots.len()),
+                    format!(" ({}/{} slots used) ", non_empty.len(), snapshot.slots.len()),
                     COLOR_MUTED,
                 ))
                 .append(text_ui::run_button(
-                    "[⬆ 塞入主手物品]",
+                    "[⬆ Insert main-hand item]",
                     COLOR_ACCENT,
                     format!("/{cmd_root} {target_name} give"),
-                    format!("将你当前主手物品放入 {target_name} 的{container_title}"),
+                    format!("Put your main-hand item into {target_name}'s {container_title}"),
                 ));
             text_ui::reply(host, source, header);
 
@@ -256,7 +256,7 @@ pub fn cmd_invsee(
                 text_ui::reply(
                     host,
                     source,
-                    text_ui::colored("  （容器为空）", COLOR_MUTED),
+                    text_ui::colored("  (container is empty)", COLOR_MUTED),
                 );
                 return;
             }
@@ -265,7 +265,7 @@ pub fn cmd_invsee(
                 let slot_tag = slot_label(ender, slot);
                 let item_id = stack.item().id(host);
                 let dmg = if stack.is_damaged() {
-                    format!(" [损耗:{}]", stack.damage())
+                    format!(" [damage:{}]", stack.damage())
                 } else {
                     String::new()
                 };
@@ -276,19 +276,19 @@ pub fn cmd_invsee(
                         COLOR_INFO,
                     ))
                     .append(text_ui::run_button(
-                        "[取出]",
+                        "[Take]",
                         COLOR_SUCCESS,
                         format!("/{cmd_root} {target_name} take {slot}"),
-                        format!("将该槽位物品安全转移到你的背包"),
+                        format!("Safely move this slot's item into your inventory"),
                     ));
                 if snapshot.online {
                     row = row
                         .append(Text::literal(" "))
                         .append(text_ui::suggest_button(
-                            "[清空]",
+                            "[Clear]",
                             COLOR_ERROR,
                             format!("/{cmd_root} {target_name} clear {slot}"),
-                            "点击在聊天框填入清空该槽位指令",
+                            "Click to fill the clear-slot command into chat",
                         ));
                 }
                 text_ui::reply(host, source, row);
@@ -299,17 +299,17 @@ pub fn cmd_invsee(
 
 fn slot_label(ender: bool, slot: usize) -> &'static str {
     if ender {
-        return "[末影箱]";
+        return "[Ender Chest]";
     }
     match slot {
-        0..=8 => "[快捷栏]",
-        9..=35 => "[主背包]",
-        36 => "[靴子栏]",
-        37 => "[护腿栏]",
-        38 => "[胸甲栏]",
-        39 => "[头盔栏]",
-        40 => "[副手栏]",
-        _ => "[扩展栏]",
+        0..=8 => "[Hotbar]",
+        9..=35 => "[Main Inventory]",
+        36 => "[Boots]",
+        37 => "[Leggings]",
+        38 => "[Chestplate]",
+        39 => "[Helmet]",
+        40 => "[Offhand]",
+        _ => "[Extra]",
     }
 }
 
@@ -329,7 +329,7 @@ pub fn cmd_vanish(
         text_ui::reply(
             host,
             source,
-            text_ui::error(brand, "控制台请指定目标玩家。"),
+            text_ui::error(brand, "Console must specify a target player."),
         );
         return;
     };
@@ -348,16 +348,16 @@ pub fn cmd_vanish(
     };
 
     let status = if vanished {
-        "已开启隐身（对非管理员完全隐藏实体与列表）"
+        "Vanish enabled (entities and player list fully hidden from non-admins)"
     } else {
-        "已退出隐身"
+        "Vanish disabled"
     };
     let _ = target.tell(host, text_ui::success(brand, status));
     if !matches!(source, CommandSource::Player { player, .. } if player.uuid() == uuid) {
         text_ui::reply(
             host,
             source,
-            text_ui::success(brand, format!("玩家 {name}: {status}")),
+            text_ui::success(brand, format!("Player {name}: {status}")),
         );
     }
 }
@@ -377,11 +377,11 @@ pub fn cmd_freeze(
     let name = target.name(host).unwrap_or_else(|| format_uuid(uuid));
 
     if state.frozen_players.remove(&uuid) {
-        let _ = target.tell(host, text_ui::success(brand, "管理员已解除你的冻结状态。"));
+        let _ = target.tell(host, text_ui::success(brand, "An administrator has unfrozen you."));
         text_ui::reply(
             host,
             source,
-            text_ui::success(brand, format!("已解除对玩家 {name} 的冻结。")),
+            text_ui::success(brand, format!("Unfroze player {name}.")),
         );
     } else {
         state.frozen_players.insert(uuid);
@@ -390,12 +390,12 @@ pub fn cmd_freeze(
         let _ = target.entity().set_velocity(host, [0.0, 0.0, 0.0]);
         let _ = target.tell(
             host,
-            text_ui::error(brand, "你已被管理员冻结，请留在原地配合检查！"),
+            text_ui::error(brand, "You have been frozen by an administrator; stay where you are for inspection!"),
         );
         text_ui::reply(
             host,
             source,
-            text_ui::success(brand, format!("已冻结玩家 {name}（移动已被拦截）。")),
+            text_ui::success(brand, format!("Froze player {name} (movement is blocked).")),
         );
     }
 }
@@ -415,7 +415,7 @@ pub fn cmd_mute(
         text_ui::reply(
             host,
             source,
-            text_ui::error(brand, format!("未找到玩家 `{target_q}`。")),
+            text_ui::error(brand, format!("No player `{target_q}` found.")),
         );
         return;
     };
@@ -424,7 +424,7 @@ pub fn cmd_mute(
     let reason = arg_string(cmd, "reason")
         .map(str::trim)
         .filter(|s| !s.is_empty())
-        .unwrap_or("违反聊天规范")
+        .unwrap_or("Violating chat rules")
         .to_owned();
     let by = match source {
         CommandSource::Player { player, .. } => {
@@ -448,14 +448,14 @@ pub fn cmd_mute(
 
     let dur_text = minutes
         .map(|m| format_duration_secs(m * 60))
-        .unwrap_or_else(|| "永久".to_owned());
+        .unwrap_or_else(|| "permanent".to_owned());
 
     if let Some(online) = host.player(uuid) {
         let _ = online.tell(
             host,
             text_ui::error(
                 brand,
-                format!("你已被禁言（时长: {dur_text}，原因: {reason}）。"),
+                format!("You have been muted (duration: {dur_text}, reason: {reason})."),
             ),
         );
     }
@@ -464,7 +464,7 @@ pub fn cmd_mute(
         source,
         text_ui::success(
             brand,
-            format!("已禁言玩家 {display_name}（时长: {dur_text}，原因: {reason}）。"),
+            format!("Muted player {display_name} (duration: {dur_text}, reason: {reason})."),
         ),
     );
 }
@@ -484,7 +484,7 @@ pub fn cmd_unmute(
         text_ui::reply(
             host,
             source,
-            text_ui::error(brand, format!("未找到玩家 `{target_q}`。")),
+            text_ui::error(brand, format!("No player `{target_q}` found.")),
         );
         return;
     };
@@ -492,18 +492,18 @@ pub fn cmd_unmute(
     if state.world.mutes.remove(&format_uuid(uuid)).is_some() {
         let _ = state.world.save(host);
         if let Some(online) = host.player(uuid) {
-            let _ = online.tell(host, text_ui::success(brand, "你的禁言已解除。"));
+            let _ = online.tell(host, text_ui::success(brand, "Your mute has been lifted."));
         }
         text_ui::reply(
             host,
             source,
-            text_ui::success(brand, format!("已解除玩家 {display_name} 的禁言。")),
+            text_ui::success(brand, format!("Unmuted player {display_name}.")),
         );
     } else {
         text_ui::reply(
             host,
             source,
-            text_ui::info(brand, format!("玩家 {display_name} 当前未被禁言。")),
+            text_ui::info(brand, format!("Player {display_name} is not muted.")),
         );
     }
 }
@@ -521,7 +521,7 @@ pub fn cmd_mutelist(
         text_ui::reply(
             host,
             source,
-            text_ui::info(brand, "当前没有生效中的禁言记录。"),
+            text_ui::info(brand, "There are no active mutes."),
         );
         return;
     }
@@ -530,7 +530,7 @@ pub fn cmd_mutelist(
         host,
         source,
         text_ui::prefix(brand).append(text_ui::bold(
-            format!("生效中的禁言列表 ({})", state.world.mutes.len()),
+            format!("Active mutes ({})", state.world.mutes.len()),
             COLOR_HIGHLIGHT,
         )),
     );
@@ -544,13 +544,13 @@ pub fn cmd_mutelist(
         let rem = rec
             .remaining_secs(now)
             .map(format_duration_secs)
-            .unwrap_or_else(|| "永久".to_owned());
+            .unwrap_or_else(|| "permanent".to_owned());
         text_ui::reply(
             host,
             source,
             text_ui::colored(
                 format!(
-                    "  • {who} — 剩余: {rem} | 原因: {} (操作人: {})",
+                    "  • {who} — remaining: {rem} | reason: {} (muted by: {})",
                     rec.reason, rec.muted_by
                 ),
                 COLOR_INFO,
@@ -581,7 +581,7 @@ pub fn cmd_seen(
                 crate::storage::SavedLocation::from_player(host, online)
                     .map(|l| {
                         format!(
-                            " | 位置: {} {}",
+                            " | location: {} {}",
                             dimension_label(&l.dimension),
                             l.format_coords()
                         )
@@ -595,7 +595,7 @@ pub fn cmd_seen(
                 source,
                 text_ui::success(
                     brand,
-                    format!("玩家 {name} 当前在线（延迟: {ping}ms{loc_info}）。"),
+                    format!("Player {name} is online (ping: {ping}ms{loc_info})."),
                 ),
             );
             return;
@@ -606,7 +606,7 @@ pub fn cmd_seen(
         text_ui::reply(
             host,
             source,
-            text_ui::warn(brand, format!("未找到玩家 `{target_q}` 的进服记录。")),
+            text_ui::warn(brand, format!("No join record found for player `{target_q}`.")),
         );
         return;
     };
@@ -619,7 +619,7 @@ pub fn cmd_seen(
                 .as_ref()
                 .map(|l| {
                     format!(
-                        " | 最后坐标: {} {}",
+                        " | last location: {} {}",
                         dimension_label(&l.dimension),
                         l.format_coords()
                     )
@@ -634,7 +634,7 @@ pub fn cmd_seen(
             text_ui::info(
                 brand,
                 format!(
-                    "玩家 {} 当前离线，最后活跃于 {} 前{loc_note}。",
+                    "Player {} is offline; last active {} ago{loc_note}.",
                     seen.name,
                     format_duration_secs(elapsed)
                 ),
@@ -644,7 +644,7 @@ pub fn cmd_seen(
         text_ui::reply(
             host,
             source,
-            text_ui::info(brand, format!("玩家 {name} 当前离线（暂无详细时间戳）。")),
+            text_ui::info(brand, format!("Player {name} is offline (no detailed timestamp available).")),
         );
     }
 }
@@ -663,7 +663,7 @@ pub fn cmd_tps(
             text_ui::reply(
                 host,
                 source,
-                text_ui::warn(brand, "已有生物耗时采样任务正在进行中，请等待结果返回。"),
+                text_ui::warn(brand, "A mob tick sampling task is already running; wait for its results."),
             );
             return;
         }
@@ -675,7 +675,7 @@ pub fn cmd_tps(
             text_ui::reply(
                 host,
                 source,
-                text_ui::error(brand, "当前环境不支持生物耗时采样。"),
+                text_ui::error(brand, "Mob tick sampling is not supported in this environment."),
             );
             return;
         }
@@ -694,7 +694,7 @@ pub fn cmd_tps(
             source,
             text_ui::info(
                 brand,
-                format!("已启动生物 Tick 耗时采样（持续 {secs} 秒），采样结束后将自动汇报…"),
+                format!("Started mob tick sampling for {secs} seconds; results will be reported automatically when done…"),
             ),
         );
         return;
@@ -751,13 +751,13 @@ pub fn cmd_tps(
         host,
         source,
         text_ui::prefix(brand)
-            .append(text_ui::bold("服务器性能诊断 ", COLOR_HIGHLIGHT))
+            .append(text_ui::bold("Server performance diagnostics ", COLOR_HIGHLIGHT))
             .append(text_ui::bold(
                 format!("TPS: {live_tps:.2}/{target_rate:.0}"),
                 tps_color,
             ))
             .append(text_ui::colored(
-                format!(" | 平均 MSPT: {avg_mspt:.2}ms"),
+                format!(" | average MSPT: {avg_mspt:.2}ms"),
                 COLOR_INFO,
             )),
     );
@@ -766,7 +766,7 @@ pub fn cmd_tps(
         source,
         text_ui::colored(
             format!(
-                "  • 近100t耗时分布: min {min_ms:.2}ms / p50 {p50_ms:.2}ms / p95 {p95_ms:.2}ms / max {max_ms:.2}ms"
+                "  • Last 100 ticks MSPT: min {min_ms:.2}ms / p50 {p50_ms:.2}ms / p95 {p95_ms:.2}ms / max {max_ms:.2}ms"
             ),
             COLOR_INFO,
         ),
@@ -776,7 +776,7 @@ pub fn cmd_tps(
         source,
         text_ui::colored(
             format!(
-                "  • 在线: {online_count}/{max_players} | 已加载区块: {total_chunks} | 活跃实体: {total_entities} | 视距/模拟: {view_dist}/{sim_dist}"
+                "  • Online: {online_count}/{max_players} | Loaded chunks: {total_chunks} | Entities: {total_entities} | View/simulation distance: {view_dist}/{sim_dist}"
             ),
             COLOR_MUTED,
         ),
@@ -807,13 +807,13 @@ pub fn finish_mob_sample_if_due(
     let ticks = (task.duration_secs * 20).max(1) as f64;
     let mut lines: Vec<Text> = Vec::new();
     lines.push(text_ui::prefix(brand).append(text_ui::bold(
-        format!("生物 Tick 耗时采样报告 ({}秒)", task.duration_secs),
+        format!("Mob tick sampling report ({}s)", task.duration_secs),
         COLOR_HIGHLIGHT,
     )));
 
     if costs.is_empty() {
         lines.push(text_ui::colored(
-            "  （采样期间无生物实体 Tick 记录）",
+            "  (no mob entity ticks recorded during sampling)",
             COLOR_MUTED,
         ));
     } else {
@@ -822,7 +822,7 @@ pub fn finish_mob_sample_if_due(
             let per_tick_ms = total_ms / ticks;
             lines.push(text_ui::colored(
                 format!(
-                    "  {}. {} ({}) — {:.3} ms/t (总计 {:.1}ms, {} 次实体tick)",
+                    "  {}. {} ({}) — {:.3} ms/t (total {:.1}ms, {} entity ticks)",
                     idx + 1,
                     entry.kind,
                     dimension_label(&entry.dimension),

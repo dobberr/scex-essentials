@@ -1,99 +1,99 @@
 # SCEX Essentials
 
-专为 **[Horizon](https://github.com/rianfalltwilight-lab/horizon)**（纯 Rust 实现的 Minecraft: Java Edition `26.3` 平台）打造的 **100% 纯 Rust 服务端基础与管理模组**（`id = "scex_essentials"`）。
+A **100% pure-Rust server essentials and administration mod** (`id = "scex_essentials"`) built for **[Horizon](https://github.com/rianfalltwilight-lab/horizon)** (a pure-Rust implementation of the Minecraft: Java Edition `26.3` platform).
 
-以 **FTB Essentials** 为功能基准，深度融合 **CMI** 的在线/离线容器审查、便携工作站、身份组冷却/读条体系与实时生物性能采样能力；同时严格遵循**不重复造轮子原则**——原版已内置的 `/tp`、`/gamemode`、`/kick`、`/ban`、`/op`、`/whitelist`、`/msg`、`/time`、`/weather` 等指令保持原版行为，不予覆盖。
-
----
-
-## ✨ 核心特性
-
-- **双模式架构（WASM + Native）**：基于 `horizon-mod-api`（`v0.2`）构建，既可编译为标准 WebAssembly 沙盒包（`.hmod`）直接放入服务端或单人/局域网实例的 `horizon-mods/` 运行，源码也完全兼容 Horizon 原生编译（Native Mod）。
-- **热重载分级配置**：自动生成 `config/scex_essentials.toml`（或存档级 `serverconfig/scex_essentials.toml`），内置 `default` / `vip` / `mod` / `admin` 多级身份组，按 OP 等级或玩家 UUID/名称显式绑定控制家数量上限、传送读条、各项指令冷却与功能开关。
-- **随存档备份的世界状态**：家、公共地标、出生点、返回点、昵称、禁言与历史进服索引统一保存在 `<world>/horizon-mod-data/scex_essentials/world_state.json`，随地图归档自动备份迁移。
-- **富文本交互体验**：聊天消息带 `[SCEX]` 主题配色，`/tpa`、`/homes`、`/warps`、`/trash`、`/ec`、`/invsee` 均提供可点击按钮与悬停提示，传送读条通过 Action Bar 实时倒计时，移动或受击自动打断。
+Benchmarked against **FTB Essentials**, it also folds in **CMI**-style online/offline container inspection, portable workstations, role-based cooldowns/warmups, and live mob performance sampling. It strictly follows the **"don't reinvent the wheel"** principle: vanilla commands such as `/tp`, `/gamemode`, `/kick`, `/ban`, `/op`, `/whitelist`, `/msg`, `/time`, and `/weather` keep their vanilla behavior and are not overridden.
 
 ---
 
-## 📋 指令一览
+## ✨ Core features
 
-### 1. 传送系统（FTB Essentials 基准 + 增强）
-
-| 指令 | 权限要求 | 说明 |
-| --- | --- | --- |
-| `/sethome [name]` | 全体（受组上限控制） | 在当前维度与朝向设置家（默认名 `home`） |
-| `/home [name]` | 全体 | 传送回家（仅 1 个家时自动前往，多个时展示可点击列表） |
-| `/delhome <name>` | 全体 | 删除指定的家（支持动态 Tab 补全自己的家名） |
-| `/homes` | 全体 | 查看已保存的家列表（含维度、坐标与 `[传送]` / `[删除]` 按钮） |
-| `/setwarp <name>` | OP ≥ 2 | 设置全服公共地标 |
-| `/delwarp <name>` | OP ≥ 2 | 删除全服公共地标 |
-| `/warp [name]` / `/warps` | 全体 | 前往指定地标或浏览可点击地标列表（支持动态 Tab 补全） |
-| `/setspawn` | OP ≥ 2 | 设置精确出生点（含维度与视角，并同步主世界重生点） |
-| `/spawn` | 全体 | 返回主城出生点 |
-| `/tpa <player>` | 全体 | 请求传送到目标玩家身边（对方可点击 `[✔ 接受]` / `[✖ 拒绝]`） |
-| `/tpahere <player>` | 全体 | 邀请目标玩家传送到自己身边 |
-| `/tpaccept [sender]` / `/tpdeny [sender]` | 全体 | 接受或拒绝待处理的传送请求 |
-| `/tpcancel` | 全体 | 撤回已发出的 TPA 请求并取消正在进行的传送读条 |
-| `/back` | 身份组 `allow_back` | 返回上一次传送前坐标或最近一次死亡地点（跨维度支持） |
-| `/rtp` | 身份组 `allow_rtp` | 在世界边界与已加载安全地面内随机传送（避开流体与窒息方块） |
-| `/top` | 身份组 `allow_top` | 传送至当前坐标正上方的最高安全地表 |
-
-### 2. 玩家实用工具与便携工作站（CMI 风格）
-
-| 指令 | 权限要求 | 说明 |
-| --- | --- | --- |
-| `/hat` | 身份组 `allow_hat` | 将主手物品与头盔栏互换戴在头上 |
-| `/trash [confirm]` | 身份组 `allow_trash` | 安全销毁主手物品（二次确认防误删） |
-| `/ec` / `/ec put [slot]` / `/ec take <slot>` | 身份组 `allow_ec` | 便携末影箱总览与原子存取操作 |
-| `/craft` `/anvil` `/grindstone` `/stonecutter` `/smithing` | 身份组 `allow_stations` | 随身打开原版合成台、铁砧、砂轮、切石机、锻造台界面 |
-| `/fly [player]` | 身份组 `allow_fly` / OP ≥ 2 | 切换生存飞行能力并清除摔落伤害 |
-| `/flyspeed <0.1~10> [player]` / `/walkspeed <0.1~10> [player]` | OP ≥ 2 | 按倍率调节飞行/行走速度（`1.0` 为原版默认） |
-| `/god [player]` | 身份组 `allow_god` / OP ≥ 2 | 切换无敌模式（拦截伤害、击退与受击闪烁，不阻断 `/suicide`） |
-| `/heal [player]` / `/feed [player]` / `/ext [player]` | 身份组开关 / OP ≥ 2 | 恢复满血与氧气、补满饱食与饱和度、扑灭火焰 |
-| `/repair [hand\|all]` | 身份组 `allow_repair` | 修复主手或全身背包受损装备耐久 |
-| `/near [radius]` | 身份组 `allow_near` | 查找周围玩家距离与八向方位（自动隐藏隐身管理员） |
-| `/afk [reason]` | 全体 | 手动或超时自动切换挂机状态（挂机期间自动忽略睡眠人数统计） |
-| `/nick [nickname\|off]` | 身份组 `allow_nick` | 自定义聊天与 Tab 列表显示昵称（重连自动恢复） |
-| `/suicide` | 全体 | 自尽并自动记录死亡点供 `/back` 返回 |
-
-### 3. 服主管理、离线查包与性能诊断
-
-| 指令 | 权限要求 | 说明 |
-| --- | --- | --- |
-| `/invsee <target> [take <slot>\|give\|clear <slot>]` | OP ≥ 2 | 查看并转移**在线或离线玩家**的 36 格背包 + 护甲 + 副手 |
-| `/endersee <target> [take <slot>\|give\|clear <slot>]` | OP ≥ 2 | 查看并转移**在线或离线玩家**的 27 格末影箱 |
-| `/vanish [player]` | OP ≥ 2 | 隐身模式（对非管理员完全隐藏实体与玩家列表，忽略睡眠统计） |
-| `/freeze <player>` | OP ≥ 2 | 冻结/解冻目标玩家（底层移动拦截） |
-| `/mute <target> [minutes] [reason]` / `/unmute <target>` / `/mutelist` | OP ≥ 2 | 定时或永久禁言（支持离线玩家操作与持久化） |
-| `/seen <target>` | 全体（管理员含坐标） | 查询玩家当前在线延迟或离线时长与最后位置 |
-| `/tps` | 全体 | 查看实时 TPS、近 100 Tick 的 MSPT 分位数（min/p50/p95/max）、区块与实体统计 |
-| `/tps sample [seconds]` | OP ≥ 2 | 异步开启生物 Tick 耗时采样，结束后输出耗时最高的 Top 8 生物类型与维度 |
-| `/scex [help\|info\|reload\|setrole\|clearrole]` | 管理子命令需 OP ≥ 2/3 | 查看帮助、热重载配置与绑定玩家身份组 |
+- **Dual-mode architecture (WASM + Native)**: built on `horizon-mod-api` (`v0.2`). It compiles to a standard WebAssembly sandbox package (`.hmod`) that can be dropped into `horizon-mods/` of a server or singleplayer/LAN instance, and the source is fully compatible with Horizon native compilation (Native Mod).
+- **Hot-reloadable tiered configuration**: automatically generates `config/scex_essentials.toml` (or a world-level `serverconfig/scex_essentials.toml`), with built-in `default` / `vip` / `mod` / `admin` tiers bound by OP level or explicit player UUID/name, controlling home limits, teleport warmups, per-command cooldowns, and feature toggles.
+- **World state saved with the world**: homes, public warps, spawn, back points, nicknames, mutes, and join history are stored together in `<world>/horizon-mod-data/scex_essentials/world_state.json` and are automatically backed up and migrated with the map archive.
+- **Rich interactive text**: chat messages use the `[SCEX]` theme colors; `/tpa`, `/homes`, `/warps`, `/trash`, `/ec`, and `/invsee` all provide clickable buttons and hover tooltips; teleport warmups count down live on the Action Bar and are interrupted by movement or damage.
 
 ---
 
-## 🛠️ 构建与安装
+## 📋 Command overview
 
-### 环境要求
+### 1. Teleportation (FTB Essentials baseline + enhancements)
 
-- Horizon 指定的 Rust 工具链：`1.99.1`（含 `rust-src` 与 `wasm32-unknown-unknown` target）
-- `cargo-horizon-mod` CLI
+| Command | Permission | Description |
+| --- | --- | --- |
+| `/sethome [name]` | Everyone (limited by role cap) | Set a home at your current dimension and facing (default name `home`) |
+| `/home [name]` | Everyone | Teleport home (goes directly if you have one home; shows a clickable list if you have several) |
+| `/delhome <name>` | Everyone | Delete the named home (with dynamic tab completion of your own home names) |
+| `/homes` | Everyone | List your saved homes (with dimension, coordinates, and `[Teleport]` / `[Delete]` buttons) |
+| `/setwarp <name>` | OP ≥ 2 | Set a server-wide public warp |
+| `/delwarp <name>` | OP ≥ 2 | Delete a server-wide public warp |
+| `/warp [name]` / `/warps` | Everyone | Go to a warp or browse a clickable warp list (with dynamic tab completion) |
+| `/setspawn` | OP ≥ 2 | Set the exact spawn point (including dimension and view, and sync the Overworld respawn point) |
+| `/spawn` | Everyone | Return to the server spawn |
+| `/tpa <player>` | Everyone | Request to teleport to the target player (they can click `[✔ Accept]` / `[✖ Deny]`) |
+| `/tpahere <player>` | Everyone | Invite the target player to teleport to you |
+| `/tpaccept [sender]` / `/tpdeny [sender]` | Everyone | Accept or deny a pending teleport request |
+| `/tpcancel` | Everyone | Withdraw an outgoing TPA request and cancel an in-progress teleport warmup |
+| `/back` | Role `allow_back` | Return to your position before the last teleport or your most recent death location (works across dimensions) |
+| `/rtp` | Role `allow_rtp` | Randomly teleport inside the world border onto loaded safe ground (avoiding fluids and suffocating blocks) |
+| `/top` | Role `allow_top` | Teleport to the highest safe surface directly above your current position |
 
-### 编译 `.hmod` 包
+### 2. Player utilities and portable workstations (CMI style)
+
+| Command | Permission | Description |
+| --- | --- | --- |
+| `/hat` | Role `allow_hat` | Swap the main-hand item with the helmet slot and wear it on your head |
+| `/trash [confirm]` | Role `allow_trash` | Safely destroy the main-hand item (second confirmation prevents accidents) |
+| `/ec` / `/ec put [slot]` / `/ec take <slot>` | Role `allow_ec` | Portable Ender Chest overview with atomic take/store operations |
+| `/craft` `/anvil` `/grindstone` `/stonecutter` `/smithing` | Role `allow_stations` | Open the vanilla crafting table, anvil, grindstone, stonecutter, and smithing table anywhere |
+| `/fly [player]` | Role `allow_fly` / OP ≥ 2 | Toggle survival flight and clear fall damage |
+| `/flyspeed <0.1~10> [player]` / `/walkspeed <0.1~10> [player]` | OP ≥ 2 | Adjust flight/walk speed by multiplier (`1.0` is the vanilla default) |
+| `/god [player]` | Role `allow_god` / OP ≥ 2 | Toggle invincibility (blocks damage, knockback, and hurt flashes; does not block `/suicide`) |
+| `/heal [player]` / `/feed [player]` / `/ext [player]` | Role toggle / OP ≥ 2 | Restore full health and air, refill hunger and saturation, extinguish fire |
+| `/repair [hand\|all]` | Role `allow_repair` | Repair the durability of the main-hand item or all damaged equipment in your inventory |
+| `/near [radius]` | Role `allow_near` | Find nearby players with distance and 8-way direction (vanished admins are hidden automatically) |
+| `/afk [reason]` | Everyone | Manually toggle AFK or trigger it automatically on timeout (AFK players are excluded from the sleep count while AFK) |
+| `/nick [nickname\|off]` | Role `allow_nick` | Customize the nickname shown in chat and the tab list (restored automatically on reconnect) |
+| `/suicide` | Everyone | End your life and automatically record the death point for `/back` |
+
+### 3. Server administration, offline inventory inspection, and performance diagnostics
+
+| Command | Permission | Description |
+| --- | --- | --- |
+| `/invsee <target> [take <slot>\|give\|clear <slot>]` | OP ≥ 2 | View and transfer the 36-slot inventory + armor + offhand of **online or offline players** |
+| `/endersee <target> [take <slot>\|give\|clear <slot>]` | OP ≥ 2 | View and transfer the 27-slot Ender Chest of **online or offline players** |
+| `/vanish [player]` | OP ≥ 2 | Vanish mode (fully hides entities and the player list from non-admins; excluded from sleep counts) |
+| `/freeze <player>` | OP ≥ 2 | Freeze/unfreeze the target player (movement blocked at a low level) |
+| `/mute <target> [minutes] [reason]` / `/unmute <target>` / `/mutelist` | OP ≥ 2 | Timed or permanent mute (works on offline players, persisted) |
+| `/seen <target>` | Everyone (admins also see coordinates) | Show a player's current online ping, or offline duration and last position |
+| `/tps` | Everyone | Show live TPS, MSPT percentiles over the last 100 ticks (min/p50/p95/max), and chunk/entity stats |
+| `/tps sample [seconds]` | OP ≥ 2 | Asynchronously start mob tick cost sampling; when it finishes, report the top 8 most expensive mob types and their dimensions |
+| `/scex [help\|info\|reload\|setrole\|clearrole]` | Admin subcommands require OP ≥ 2/3 | Show help, hot-reload the configuration, and bind player roles |
+
+---
+
+## 🛠️ Build & installation
+
+### Requirements
+
+- The Rust toolchain specified by Horizon: `1.99.1` (with `rust-src` and the `wasm32-unknown-unknown` target)
+- The `cargo-horizon-mod` CLI
+
+### Building the `.hmod` package
 
 ```powershell
-# 方式一：使用构建脚本（支持指定本地 Horizon 源码树或独立 SDK）
+# Option 1: use the build script (supports pointing at a local Horizon source tree or a standalone SDK)
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\build-hmod.ps1
 
-# 方式二：在已拉取 .horizon/sdk 的环境中直接构建并校验
+# Option 2: build and verify directly in an environment with .horizon/sdk checked out
 cargo horizon-mod build --wasm
 cargo horizon-mod check target/horizon-mod/scex_essentials.hmod
 ```
 
-将生成的 `target/horizon-mod/scex_essentials.hmod` 放入 Horizon 服务端或客户端实例目录下的 `horizon-mods/` 即可加载运行。
+Place the generated `target/horizon-mod/scex_essentials.hmod` into the `horizon-mods/` directory of your Horizon server or client instance to load and run it.
 
 ---
 
-## 📄 开源协议
+## 📄 License
 
-本项目基于 [MIT License](LICENSE) 开源。
+This project is open source under the [MIT License](LICENSE).

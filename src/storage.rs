@@ -147,16 +147,16 @@ impl WorldData {
                     if let Ok(backup_path) = ConfigPath::new(&backup) {
                         let _ = host.world_data_files().write(&backup_path, &bytes);
                     }
-                    format!("{WORLD_STATE_FILE} 解析失败（{e}），已备份为 {backup}")
+                    format!("Failed to parse {WORLD_STATE_FILE} ({e}); backed up as {backup}")
                 }
             },
             Err(ConfigFileError::NotFound | ConfigFileError::NoWorld) => return Self::default(),
-            Err(e) => format!("{WORLD_STATE_FILE} 读取失败（{e}）"),
+            Err(e) => format!("Failed to read {WORLD_STATE_FILE} ({e})"),
         };
         let _ = host.messages().console_log(
             crate::MOD_ID,
             mod_api::ConsoleLevel::Error,
-            &format!("{failure}；在修好文件并执行 /scex reload 之前不会写入世界数据。"),
+            &format!("{failure}; world data will not be saved until the file is fixed and /scex reload is run."),
         );
         Self {
             load_error: Some(failure),
@@ -425,7 +425,7 @@ mod tests {
     fn mute_expiry_and_world_data_json_roundtrip() {
         let mute = MuteRecord {
             until_unix_secs: Some(1_000),
-            reason: "刷屏".into(),
+            reason: "Spam".into(),
             muted_by: "Admin".into(),
             created_unix_secs: 900,
         };

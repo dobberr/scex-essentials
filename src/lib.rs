@@ -81,9 +81,9 @@ impl ScexEssentials {
             if broadcast && !vanished {
                 let _ = host
                     .messages()
-                    .broadcast(text_ui::info(brand, format!("* {name} 回到了游戏。")));
+                    .broadcast(text_ui::info(brand, format!("* {name} is back from AFK.")));
             } else {
-                let _ = player.tell(host, text_ui::info(brand, "欢迎回来，已退出挂机状态。"));
+                let _ = player.tell(host, text_ui::info(brand, "Welcome back, you are no longer AFK."));
             }
         }
     }
@@ -211,14 +211,14 @@ impl Hooks for ScexEssentials {
                         if cfg.afk.broadcast_afk && !vanished {
                             let _ = host.messages().broadcast(text_ui::info(
                                 &cfg.general.prefix,
-                                format!("* {name} 暂时挂机了。"),
+                                format!("* {name} is now AFK."),
                             ));
                         } else {
                             let _ = p.tell(
                                 host,
                                 text_ui::info(
                                     &cfg.general.prefix,
-                                    "你因长时间未操作已进入挂机状态。",
+                                    "You are now AFK due to inactivity.",
                                 ),
                             );
                         }
@@ -295,7 +295,7 @@ impl Hooks for ScexEssentials {
                     text_ui::error(
                         &cfg.general.prefix,
                         format!(
-                            "世界数据读取失败，写入已暂停: {err}。修好文件后执行 /scex reload。"
+                            "Failed to read world data, saving is paused: {err}. Fix the file, then run /scex reload."
                         ),
                     ),
                 );
@@ -372,17 +372,17 @@ impl Hooks for ScexEssentials {
         let msg = text_ui::prefix(&cfg.general.prefix)
             .append(text_ui::colored(
                 format!(
-                    "已记录死亡坐标 {} {}，重生后可 ",
+                    "Death location recorded: {} {}. After respawning, ",
                     dimension_label(&death_loc.dimension),
                     death_loc.format_coords()
                 ),
                 text_ui::COLOR_INFO,
             ))
             .append(text_ui::run_button(
-                "[↩ 点击 /back 返回]",
+                "[↩ Click to return with /back]",
                 COLOR_SUCCESS,
                 "/back",
-                "点击执行 /back 返回死亡地点",
+                "Click to run /back and return to your death location",
             ));
         let _ = player.tell(host, msg);
     }
@@ -403,7 +403,7 @@ impl Hooks for ScexEssentials {
             if let Some(player) = host.player(event.player) {
                 let _ = player.action_bar(
                     host,
-                    text_ui::colored("❄ 你当前处于冻结状态，无法移动", COLOR_ERROR),
+                    text_ui::colored("❄ You are frozen and cannot move", COLOR_ERROR),
                 );
             }
             return Flow::Cancel;
@@ -488,7 +488,7 @@ impl Hooks for ScexEssentials {
         if state.frozen_players.contains(&event.player) && FREEZE_BLOCKED.contains(&root.as_str()) {
             event.replies.push(text_ui::error(
                 &cfg.general.prefix,
-                "你当前处于冻结状态，无法传送。",
+                "You are frozen and cannot teleport.",
             ));
             return Flow::Cancel;
         }
@@ -503,11 +503,11 @@ impl Hooks for ScexEssentials {
                 let rem = mute
                     .remaining_secs(now)
                     .map(format_duration_secs)
-                    .unwrap_or_else(|| "永久".to_owned());
+                    .unwrap_or_else(|| "permanent".to_owned());
                 let reason = mute.reason.clone();
                 event.replies.push(text_ui::error(
                     &cfg.general.prefix,
-                    format!("你已被禁言，暂时无法发言（剩余: {rem}，原因: {reason}）。"),
+                    format!("You are muted and cannot speak (remaining: {rem}, reason: {reason})."),
                 ));
                 return Flow::Cancel;
             }
@@ -532,13 +532,13 @@ impl Hooks for ScexEssentials {
                     let rem = mute
                         .remaining_secs(now)
                         .map(format_duration_secs)
-                        .unwrap_or_else(|| "永久".to_owned());
+                        .unwrap_or_else(|| "permanent".to_owned());
                     let _ = player.tell(
                         host,
                         text_ui::error(
                             &cfg.general.prefix,
                             format!(
-                                "你已被禁言，暂时无法发言（剩余: {rem}，原因: {}）。",
+                                "You are muted and cannot speak (remaining: {rem}, reason: {}).",
                                 mute.reason
                             ),
                         ),

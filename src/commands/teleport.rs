@@ -31,7 +31,7 @@ pub fn initiate_teleport(
             host,
             text_ui::warn(
                 brand,
-                format!("传送冷却中，请等待 {} 后再试。", format_duration_secs(rem)),
+                format!("Teleport on cooldown, please wait {} and try again.", format_duration_secs(rem)),
             ),
         );
         return;
@@ -78,21 +78,21 @@ pub fn initiate_teleport(
     );
 
     let hint = if cfg.teleport.cancel_warmup_on_move {
-        "期间请勿移动"
+        "do not move"
     } else {
-        "请稍候"
+        "please wait"
     };
     let _ = caller.player.tell(
         host,
         text_ui::info(
             brand,
-            format!("正在前往 {label}，将在 {warmup_secs} 秒后传送（{hint}）…"),
+            format!("Teleporting to {label} in {warmup_secs} seconds ({hint})…"),
         ),
     );
     let _ = caller.player.action_bar(
         host,
         text_ui::colored(
-            format!("⏳ 前往 {label} 倒计时: {warmup_secs} 秒"),
+            format!("⏳ Teleporting to {label} in {warmup_secs}s"),
             COLOR_HIGHLIGHT,
         ),
     );
@@ -120,14 +120,14 @@ fn execute_teleport_goal(
             let Some(target) = host.player(*target_uuid) else {
                 let _ = player.tell(
                     host,
-                    text_ui::error(brand, format!("目标玩家 {target_name} 已离线，传送取消。")),
+                    text_ui::error(brand, format!("Target player {target_name} is offline; teleport cancelled.")),
                 );
                 return;
             };
             let Some(loc) = SavedLocation::from_player(host, target) else {
                 let _ = player.tell(
                     host,
-                    text_ui::error(brand, format!("无法读取玩家 {target_name} 的当前位置。")),
+                    text_ui::error(brand, format!("Could not read the current location of player {target_name}.")),
                 );
                 return;
             };
@@ -141,7 +141,7 @@ fn execute_teleport_goal(
             host,
             text_ui::error(
                 brand,
-                format!("传送至 {label} 失败（目标维度未加载或不可达）。"),
+                format!("Failed to teleport to {label} (destination dimension is not loaded or unreachable)."),
             ),
         );
         return;
@@ -159,10 +159,10 @@ fn execute_teleport_goal(
         state.set_cooldown(uuid, kind, secs);
     }
 
-    let _ = player.tell(host, text_ui::success(brand, format!("已传送至 {label}。")));
+    let _ = player.tell(host, text_ui::success(brand, format!("Teleported to {label}.")));
     let _ = player.action_bar(
         host,
-        text_ui::colored(format!("✔ 已抵达 {label}"), COLOR_SUCCESS),
+        text_ui::colored(format!("✔ Arrived at {label}"), COLOR_SUCCESS),
     );
 }
 
@@ -202,11 +202,11 @@ pub fn tick_pending_teleports(
                     host,
                     text_ui::warn(
                         &cfg.general.prefix,
-                        format!("检测到移动，前往 {label} 的传送已取消。"),
+                        format!("Movement detected; teleport to {label} cancelled."),
                     ),
                 );
                 let _ =
-                    player.action_bar(host, text_ui::colored("✖ 传送因移动已取消", COLOR_ERROR));
+                    player.action_bar(host, text_ui::colored("✖ Teleport cancelled due to movement", COLOR_ERROR));
                 continue;
             }
         }
@@ -237,7 +237,7 @@ pub fn tick_pending_teleports(
                 let _ = player.action_bar(
                     host,
                     text_ui::colored(
-                        format!("⏳ 前往 {} 倒计时: {} 秒", pending.label, rem_secs),
+                        format!("⏳ Teleporting to {} in {}s", pending.label, rem_secs),
                         COLOR_HIGHLIGHT,
                     ),
                 );
@@ -265,7 +265,7 @@ pub fn cmd_sethome(
             host,
             text_ui::error(
                 brand,
-                "家名称仅支持 1~24 位英文字母、数字、下划线或连字符。",
+                "Home names may only contain 1-24 ASCII letters, digits, underscores, or hyphens.",
             ),
         );
         return;
@@ -273,7 +273,7 @@ pub fn cmd_sethome(
     let Some(loc) = SavedLocation::from_player(host, caller.player) else {
         let _ = caller
             .player
-            .tell(host, text_ui::error(brand, "无法读取当前坐标。"));
+            .tell(host, text_ui::error(brand, "Could not read your current position."));
         return;
     };
 
@@ -285,7 +285,7 @@ pub fn cmd_sethome(
             text_ui::error(
                 brand,
                 format!(
-                    "已达到身份组 `{}` 的家数量上限（{}/{}）。请先执行 /delhome 删除旧家。",
+                    "Role `{}` has reached its home limit ({}/{}). Delete an old home with /delhome first.",
                     caller.role_name,
                     homes.len(),
                     caller.role.max_homes
@@ -299,13 +299,13 @@ pub fn cmd_sethome(
     let total = homes.len();
     let _ = state.world.save(host);
 
-    let verb = if existed { "已更新" } else { "已设置" };
+    let verb = if existed { "Updated" } else { "Set" };
     let _ = caller.player.tell(
         host,
         text_ui::success(
             brand,
             format!(
-                "{verb}家 `{name}` 于 {} {}（当前 {total}/{}）。",
+                "{verb} home `{name}` at {} {} ({total}/{}).",
                 dimension_label(&loc.dimension),
                 loc.format_coords(),
                 caller.role.max_homes
@@ -331,7 +331,7 @@ pub fn cmd_home(
             host,
             text_ui::warn(
                 brand,
-                "你还没有设置任何家，使用 /sethome [名称] 创建一个吧。",
+                "You have not set any homes yet. Create one with /sethome [name].",
             ),
         );
         return;
@@ -341,7 +341,7 @@ pub fn cmd_home(
             host,
             text_ui::warn(
                 brand,
-                "你还没有设置任何家，使用 /sethome [名称] 创建一个吧。",
+                "You have not set any homes yet. Create one with /sethome [name].",
             ),
         );
         return;
@@ -363,7 +363,7 @@ pub fn cmd_home(
             host,
             text_ui::error(
                 brand,
-                format!("未找到名为 `{target_name}` 的家，输入 /homes 查看列表。"),
+                format!("No home named `{target_name}` found. Run /homes to see your homes."),
             ),
         );
         return;
@@ -375,7 +375,7 @@ pub fn cmd_home(
         cfg,
         state,
         TeleportGoal::Fixed(loc),
-        format!("家 `{target_name}`"),
+        format!("home `{target_name}`"),
         Some((CooldownKind::Home, caller.role.home_cooldown_secs)),
         true,
     );
@@ -408,12 +408,12 @@ pub fn cmd_delhome(
         let _ = state.world.save(host);
         let _ = caller.player.tell(
             host,
-            text_ui::success(brand, format!("已删除家 `{name}`。")),
+            text_ui::success(brand, format!("Deleted home `{name}`.")),
         );
     } else {
         let _ = caller.player.tell(
             host,
-            text_ui::error(brand, format!("未找到名为 `{name}` 的家。")),
+            text_ui::error(brand, format!("No home named `{name}` found.")),
         );
     }
 }
@@ -432,7 +432,7 @@ pub fn cmd_homes(
     let Some(homes) = state.world.homes.get(&uuid_key).filter(|h| !h.is_empty()) else {
         let _ = caller.player.tell(
             host,
-            text_ui::info(brand, "你当前没有保存的家，使用 /sethome [名称] 设置。"),
+            text_ui::info(brand, "You have no saved homes. Set one with /sethome [name]."),
         );
         return;
     };
@@ -440,7 +440,7 @@ pub fn cmd_homes(
     let _ = caller.player.tell(
         host,
         text_ui::prefix(brand).append(text_ui::bold(
-            format!("我的家列表 ({}/{})", homes.len(), caller.role.max_homes),
+            format!("My homes ({}/{})", homes.len(), caller.role.max_homes),
             COLOR_HIGHLIGHT,
         )),
     );
@@ -457,17 +457,17 @@ pub fn cmd_homes(
                 COLOR_INFO,
             ))
             .append(text_ui::run_button(
-                "[传送]",
+                "[Teleport]",
                 COLOR_SUCCESS,
                 format!("/home {name}"),
-                format!("点击传送至家 {name}"),
+                format!("Click to teleport to home {name}"),
             ))
             .append(Text::literal(" "))
             .append(text_ui::suggest_button(
-                "[删除]",
+                "[Delete]",
                 COLOR_ERROR,
                 format!("/delhome {name}"),
-                format!("点击填入删除指令 /delhome {name}"),
+                format!("Click to fill in /delhome {name}"),
             ));
         let _ = caller.player.tell(host, row);
     }
@@ -493,7 +493,7 @@ pub fn cmd_setwarp(
             host,
             text_ui::error(
                 brand,
-                "地标名称仅支持 1~24 位英文字母、数字、下划线或连字符。",
+                "Warp names may only contain 1-24 ASCII letters, digits, underscores, or hyphens.",
             ),
         );
         return;
@@ -508,7 +508,7 @@ pub fn cmd_setwarp(
         text_ui::success(
             brand,
             format!(
-                "已设置公共地标 `{name}` 于 {} {}。",
+                "Set public warp `{name}` at {} {}.",
                 dimension_label(&loc.dimension),
                 loc.format_coords()
             ),
@@ -533,13 +533,13 @@ pub fn cmd_delwarp(
         text_ui::reply(
             host,
             source,
-            text_ui::success(brand, format!("已删除公共地标 `{name}`。")),
+            text_ui::success(brand, format!("Deleted public warp `{name}`.")),
         );
     } else {
         text_ui::reply(
             host,
             source,
-            text_ui::error(brand, format!("未找到名为 `{name}` 的地标。")),
+            text_ui::error(brand, format!("No warp named `{name}` found.")),
         );
     }
 }
@@ -565,7 +565,7 @@ pub fn cmd_warp(
             host,
             text_ui::error(
                 brand,
-                format!("未找到地标 `{name}`，输入 /warps 查看可用地标。"),
+                format!("No warp named `{name}` found. Run /warps to see available warps."),
             ),
         );
         return;
@@ -576,7 +576,7 @@ pub fn cmd_warp(
         cfg,
         state,
         TeleportGoal::Fixed(loc),
-        format!("地标 `{name}`"),
+        format!("warp `{name}`"),
         Some((CooldownKind::Warp, caller.role.warp_cooldown_secs)),
         true,
     );
@@ -593,7 +593,7 @@ pub fn cmd_warps(
         text_ui::reply(
             host,
             source,
-            text_ui::info(brand, "服务器暂未设置任何公共地标。"),
+            text_ui::info(brand, "No public warps have been set on this server yet."),
         );
         return;
     }
@@ -601,7 +601,7 @@ pub fn cmd_warps(
         host,
         source,
         text_ui::prefix(brand).append(text_ui::bold(
-            format!("公共地标列表 ({})", state.world.warps.len()),
+            format!("Public warps ({})", state.world.warps.len()),
             COLOR_HIGHLIGHT,
         )),
     );
@@ -618,10 +618,10 @@ pub fn cmd_warps(
                 COLOR_INFO,
             ))
             .append(text_ui::run_button(
-                "[传送]",
+                "[Teleport]",
                 COLOR_SUCCESS,
                 format!("/warp {name}"),
-                format!("点击前往地标 {name}"),
+                format!("Click to teleport to warp {name}"),
             ));
         text_ui::reply(host, source, row);
     }
@@ -655,7 +655,7 @@ pub fn cmd_setspawn(
         text_ui::success(
             brand,
             format!(
-                "已设置主城出生点于 {} {}。",
+                "Set the server spawn point at {} {}.",
                 dimension_label(&loc.dimension),
                 loc.format_coords()
             ),
@@ -690,7 +690,7 @@ pub fn cmd_spawn(
     let Some(loc) = spawn_loc else {
         let _ = caller
             .player
-            .tell(host, text_ui::error(brand, "当前无法解析主世界出生点。"));
+            .tell(host, text_ui::error(brand, "Could not resolve the Overworld spawn point."));
         return;
     };
 
@@ -700,7 +700,7 @@ pub fn cmd_spawn(
         cfg,
         state,
         TeleportGoal::Fixed(loc),
-        "主城出生点".to_owned(),
+        "server spawn".to_owned(),
         Some((CooldownKind::Spawn, caller.role.spawn_cooldown_secs)),
         true,
     );
@@ -725,7 +725,7 @@ pub fn cmd_tpa(
     if target_uuid == caller.uuid {
         let _ = caller
             .player
-            .tell(host, text_ui::warn(brand, "不能向自己发送传送请求。"));
+            .tell(host, text_ui::warn(brand, "You cannot send a teleport request to yourself."));
         return;
     }
 
@@ -736,7 +736,7 @@ pub fn cmd_tpa(
             host,
             text_ui::warn(
                 brand,
-                format!("TPA 请求冷却中，请等待 {}。", format_duration_secs(rem)),
+                format!("TPA request on cooldown, please wait {}.", format_duration_secs(rem)),
             ),
         );
         return;
@@ -774,9 +774,9 @@ pub fn cmd_tpa(
     }
 
     let action_desc = if here {
-        "邀请你传送到 TA 身边"
+        "invited you to teleport to them"
     } else {
-        "请求传送到你身边"
+        "requested to teleport to you"
     };
 
     let _ = caller.player.tell(
@@ -784,29 +784,29 @@ pub fn cmd_tpa(
         text_ui::success(
             brand,
             format!(
-                "已向 {target_name} 发送传送请求（{expire_secs} 秒内有效，/tpcancel 可撤回）。"
+                "Sent a teleport request to {target_name} (valid for {expire_secs} seconds; /tpcancel to withdraw)."
             ),
         ),
     );
 
     let prompt = text_ui::prefix(brand)
         .append(text_ui::bold(&caller.name, COLOR_HIGHLIGHT))
-        .append(text_ui::colored(format!(" {action_desc}："), COLOR_INFO))
+        .append(text_ui::colored(format!(" {action_desc}: "), COLOR_INFO))
         .append(text_ui::run_button(
-            "[✔ 接受]",
+            "[✔ Accept]",
             COLOR_SUCCESS,
             format!("/tpaccept {}", caller.name),
-            format!("接受 {} 的传送请求", caller.name),
+            format!("Accept the teleport request from {}", caller.name),
         ))
         .append(Text::literal(" "))
         .append(text_ui::run_button(
-            "[✖ 拒绝]",
+            "[✖ Deny]",
             COLOR_ERROR,
             format!("/tpdeny {}", caller.name),
-            format!("拒绝 {} 的传送请求", caller.name),
+            format!("Deny the teleport request from {}", caller.name),
         ))
         .append(text_ui::colored(
-            format!(" ({expire_secs}秒有效)"),
+            format!(" (valid for {expire_secs}s)"),
             COLOR_MUTED,
         ));
     let _ = target.tell(host, prompt);
@@ -834,7 +834,7 @@ pub fn cmd_tpaccept(
     let Some(idx) = idx else {
         let _ = caller
             .player
-            .tell(host, text_ui::warn(brand, "当前没有待处理的传送请求。"));
+            .tell(host, text_ui::warn(brand, "You have no pending teleport requests."));
         return;
     };
 
@@ -844,7 +844,7 @@ pub fn cmd_tpaccept(
             host,
             text_ui::error(
                 brand,
-                format!("玩家 {} 已离线，请求已失效。", req.sender_name),
+                format!("Player {} is offline; the request has expired.", req.sender_name),
             ),
         );
         return;
@@ -852,11 +852,11 @@ pub fn cmd_tpaccept(
 
     let _ = caller.player.tell(
         host,
-        text_ui::success(brand, format!("已接受 {} 的传送请求。", req.sender_name)),
+        text_ui::success(brand, format!("Accepted the teleport request from {}.", req.sender_name)),
     );
     let _ = sender_player.tell(
         host,
-        text_ui::success(brand, format!("{} 接受了你的传送请求！", caller.name)),
+        text_ui::success(brand, format!("{} accepted your teleport request!", caller.name)),
     );
 
     match req.kind {
@@ -885,7 +885,7 @@ pub fn cmd_tpaccept(
                     target_uuid: caller.uuid,
                     target_name: caller.name.clone(),
                 },
-                format!("玩家 {}", caller.name),
+                format!("player {}", caller.name),
                 None,
                 true,
             );
@@ -900,7 +900,7 @@ pub fn cmd_tpaccept(
                     target_uuid: req.sender_uuid,
                     target_name: req.sender_name.clone(),
                 },
-                format!("玩家 {}", req.sender_name),
+                format!("player {}", req.sender_name),
                 None,
                 true,
             );
@@ -930,19 +930,19 @@ pub fn cmd_tpdeny(
     let Some(idx) = idx else {
         let _ = caller
             .player
-            .tell(host, text_ui::warn(brand, "当前没有待处理的传送请求。"));
+            .tell(host, text_ui::warn(brand, "You have no pending teleport requests."));
         return;
     };
 
     let req = state.tpa_requests.remove(idx);
     let _ = caller.player.tell(
         host,
-        text_ui::info(brand, format!("已拒绝 {} 的传送请求。", req.sender_name)),
+        text_ui::info(brand, format!("Denied the teleport request from {}.", req.sender_name)),
     );
     if let Some(sender) = host.player(req.sender_uuid) {
         let _ = sender.tell(
             host,
-            text_ui::warn(brand, format!("{} 拒绝了你的传送请求。", caller.name)),
+            text_ui::warn(brand, format!("{} denied your teleport request.", caller.name)),
         );
     }
 }
@@ -964,11 +964,11 @@ pub fn cmd_tpcancel(
     if state.tpa_requests.len() < before || cancelled_warmup {
         let _ = caller
             .player
-            .tell(host, text_ui::info(brand, "已取消待处理的传送请求与读条。"));
+            .tell(host, text_ui::info(brand, "Cancelled pending teleport requests and warmup."));
     } else {
         let _ = caller
             .player
-            .tell(host, text_ui::warn(brand, "你当前没有发出中的传送请求。"));
+            .tell(host, text_ui::warn(brand, "You have no outgoing teleport requests."));
     }
 }
 
@@ -985,7 +985,7 @@ pub fn cmd_back(
     if !caller.role.allow_back {
         let _ = caller.player.tell(
             host,
-            text_ui::error(brand, "你所在的身份组未开启 /back 权限。"),
+            text_ui::error(brand, "Your role does not have /back enabled."),
         );
         return;
     }
@@ -994,7 +994,7 @@ pub fn cmd_back(
     let Some(loc) = state.world.back_locations.get(&key).cloned() else {
         let _ = caller.player.tell(
             host,
-            text_ui::warn(brand, "暂无可返回的上一次位置或死亡点。"),
+            text_ui::warn(brand, "No previous location or death point to return to."),
         );
         return;
     };
@@ -1005,7 +1005,7 @@ pub fn cmd_back(
         cfg,
         state,
         TeleportGoal::Fixed(loc.clone()),
-        format!("上一位置 ({})", dimension_label(&loc.dimension)),
+        format!("previous location ({})", dimension_label(&loc.dimension)),
         Some((CooldownKind::Back, caller.role.back_cooldown_secs)),
         true,
     );
@@ -1024,7 +1024,7 @@ pub fn cmd_rtp(
     if !caller.role.allow_rtp {
         let _ = caller.player.tell(
             host,
-            text_ui::error(brand, "你所在的身份组未开启 /rtp 权限。"),
+            text_ui::error(brand, "Your role does not have /rtp enabled."),
         );
         return;
     }
@@ -1036,7 +1036,7 @@ pub fn cmd_rtp(
             host,
             text_ui::warn(
                 brand,
-                format!("随机传送冷却中，请等待 {}。", format_duration_secs(rem)),
+                format!("Random teleport on cooldown, please wait {}.", format_duration_secs(rem)),
             ),
         );
         return;
@@ -1059,7 +1059,7 @@ pub fn cmd_rtp(
             host,
             text_ui::error(
                 brand,
-                format!("当前维度 ({}) 不允许使用 /rtp。", dimension_label(&dim)),
+                format!("/rtp is not allowed in this dimension ({}).", dimension_label(&dim)),
             ),
         );
         return;
@@ -1068,7 +1068,7 @@ pub fn cmd_rtp(
     let Some(level) = host.level(&dim) else {
         let _ = caller
             .player
-            .tell(host, text_ui::error(brand, "当前维度句柄不可用。"));
+            .tell(host, text_ui::error(brand, "The current dimension is unavailable."));
         return;
     };
 
@@ -1140,13 +1140,13 @@ pub fn cmd_rtp(
             host,
             text_ui::warn(
                 brand,
-                "未能在已加载区块内找到安全落点（已避免水/岩浆与未加载区块卡服），请稍后再试。",
+                "Could not find a safe landing spot in loaded chunks (water/lava and unloaded chunks are avoided to prevent lag). Please try again later.",
             ),
         );
         return;
     };
 
-    let coords_label = format!("随机安全点 {}", dest.format_coords());
+    let coords_label = format!("random safe spot {}", dest.format_coords());
     initiate_teleport(
         host,
         &caller,
@@ -1172,7 +1172,7 @@ pub fn cmd_top(
     if !caller.role.allow_top {
         let _ = caller.player.tell(
             host,
-            text_ui::error(brand, "你所在的身份组未开启 /top 权限。"),
+            text_ui::error(brand, "Your role does not have /top enabled."),
         );
         return;
     }
@@ -1193,7 +1193,7 @@ pub fn cmd_top(
     let Some(top_y) = find_safe_surface_y(host, level, bx, bz) else {
         let _ = caller.player.tell(
             host,
-            text_ui::warn(brand, "当前位置上方未找到安全落脚方块。"),
+            text_ui::warn(brand, "No safe spot to stand on was found above your position."),
         );
         return;
     };
@@ -1205,7 +1205,7 @@ pub fn cmd_top(
         cfg,
         state,
         TeleportGoal::Fixed(dest),
-        "顶部地表".to_owned(),
+        "top surface".to_owned(),
         None,
         true,
     );

@@ -127,10 +127,10 @@ pub fn parse_uuid(text: &str) -> Option<u128> {
     u128::from_str_radix(&cleaned, 16).ok()
 }
 
-/// Format seconds in concise Chinese human-readable duration.
+/// Format seconds in a concise human-readable duration.
 pub fn format_duration_secs(total_secs: u64) -> String {
     if total_secs == 0 {
-        return "0秒".to_owned();
+        return "0s".to_owned();
     }
     let days = total_secs / 86_400;
     let hours = (total_secs % 86_400) / 3_600;
@@ -139,26 +139,26 @@ pub fn format_duration_secs(total_secs: u64) -> String {
 
     let mut parts = Vec::with_capacity(4);
     if days > 0 {
-        parts.push(format!("{days}天"));
+        parts.push(format!("{days}d"));
     }
     if hours > 0 {
-        parts.push(format!("{hours}小时"));
+        parts.push(format!("{hours}h"));
     }
     if mins > 0 {
-        parts.push(format!("{mins}分"));
+        parts.push(format!("{mins}m"));
     }
     if secs > 0 && days == 0 {
-        parts.push(format!("{secs}秒"));
+        parts.push(format!("{secs}s"));
     }
     parts.join(" ")
 }
 
-/// Human-friendly Chinese label for dimensions.
+/// Human-friendly English label for dimensions.
 pub fn dimension_label(dimension: &str) -> &str {
     match dimension {
-        "minecraft:overworld" => "主世界",
-        "minecraft:the_nether" => "下界",
-        "minecraft:the_end" => "末地",
+        "minecraft:overworld" => "Overworld",
+        "minecraft:the_nether" => "Nether",
+        "minecraft:the_end" => "End",
         other => other,
     }
 }
@@ -187,10 +187,10 @@ mod tests {
 
     #[test]
     fn duration_formats_cleanly() {
-        assert_eq!(format_duration_secs(0), "0秒");
-        assert_eq!(format_duration_secs(45), "45秒");
-        assert_eq!(format_duration_secs(125), "2分 5秒");
-        assert_eq!(format_duration_secs(3661), "1小时 1分 1秒");
-        assert_eq!(format_duration_secs(90060), "1天 1小时 1分");
+        assert_eq!(format_duration_secs(0), "0s");
+        assert_eq!(format_duration_secs(45), "45s");
+        assert_eq!(format_duration_secs(125), "2m 5s");
+        assert_eq!(format_duration_secs(3661), "1h 1m 1s");
+        assert_eq!(format_duration_secs(90060), "1d 1h 1m");
     }
 }
