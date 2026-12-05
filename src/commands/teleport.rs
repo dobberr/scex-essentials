@@ -139,7 +139,10 @@ fn execute_teleport_goal(
     if !destination.teleport_player(host, player) {
         let _ = player.tell(
             host,
-            text_ui::error(brand, format!("传送至 {label} 失败（目标维度未加载或不可达）。")),
+            text_ui::error(
+                brand,
+                format!("传送至 {label} 失败（目标维度未加载或不可达）。"),
+            ),
         );
         return;
     }
@@ -156,10 +159,7 @@ fn execute_teleport_goal(
         state.set_cooldown(uuid, kind, secs);
     }
 
-    let _ = player.tell(
-        host,
-        text_ui::success(brand, format!("已传送至 {label}。")),
-    );
+    let _ = player.tell(host, text_ui::success(brand, format!("已传送至 {label}。")));
     let _ = player.action_bar(
         host,
         text_ui::colored(format!("✔ 已抵达 {label}"), COLOR_SUCCESS),
@@ -183,6 +183,33 @@ pub fn tick_pending_teleports(
             state.pending_teleports.remove(&uuid);
             continue;
         };
+
+        // Checked against the start point every tick: `player_move` misses slow steps
+        // (sneaking, cobwebs) and is not heard at all while riding.
+        if cfg.teleport.cancel_warmup_on_move
+            && let Some(pending) = state.pending_teleports.get(&uuid)
+            && let Some(pos) = player.entity().position(host)
+        {
+            let d = [
+                pos[0] - pending.origin_pos[0],
+                pos[1] - pending.origin_pos[1],
+                pos[2] - pending.origin_pos[2],
+            ];
+            if d[0] * d[0] + d[1] * d[1] + d[2] * d[2] > 0.09 {
+                let label = pending.label.clone();
+                state.pending_teleports.remove(&uuid);
+                let _ = player.tell(
+                    host,
+                    text_ui::warn(
+                        &cfg.general.prefix,
+                        format!("检测到移动，前往 {label} 的传送已取消。"),
+                    ),
+                );
+                let _ =
+                    player.action_bar(host, text_ui::colored("✖ 传送因移动已取消", COLOR_ERROR));
+                continue;
+            }
+        }
 
         let due = state
             .pending_teleports
@@ -230,11 +257,16 @@ pub fn cmd_sethome(
         return;
     };
     let brand = &cfg.general.prefix;
-    let name = arg_string(cmd, "name").unwrap_or("home").to_ascii_lowercase();
+    let name = arg_string(cmd, "name")
+        .unwrap_or("home")
+        .to_ascii_lowercase();
     if !is_safe_point_name(&name) {
         let _ = caller.player.tell(
             host,
-            text_ui::error(brand, "家名称仅支持 1~24 位英文字母、数字、下划线或连字符。"),
+            text_ui::error(
+                brand,
+                "家名称仅支持 1~24 位英文字母、数字、下划线或连字符。",
+            ),
         );
         return;
     }
@@ -297,14 +329,20 @@ pub fn cmd_home(
     let Some(homes) = state.world.homes.get(&uuid_key) else {
         let _ = caller.player.tell(
             host,
-            text_ui::warn(brand, "你还没有设置任何家，使用 /sethome [名称] 创建一个吧。"),
+            text_ui::warn(
+                brand,
+                "你还没有设置任何家，使用 /sethome [名称] 创建一个吧。",
+            ),
         );
         return;
     };
     if homes.is_empty() {
         let _ = caller.player.tell(
             host,
-            text_ui::warn(brand, "你还没有设置任何家，使用 /sethome [名称] 创建一个吧。"),
+            text_ui::warn(
+                brand,
+                "你还没有设置任何家，使用 /sethome [名称] 创建一个吧。",
+            ),
         );
         return;
     }
@@ -411,7 +449,11 @@ pub fn cmd_homes(
             .with_style(text_ui::style_color(COLOR_MUTED))
             .append(text_ui::bold(name, COLOR_ACCENT))
             .append(text_ui::colored(
-                format!(" — {} {} ", dimension_label(&loc.dimension), loc.format_coords()),
+                format!(
+                    " — {} {} ",
+                    dimension_label(&loc.dimension),
+                    loc.format_coords()
+                ),
                 COLOR_INFO,
             ))
             .append(text_ui::run_button(
@@ -449,7 +491,10 @@ pub fn cmd_setwarp(
     if !is_safe_point_name(&name) {
         let _ = caller.player.tell(
             host,
-            text_ui::error(brand, "地标名称仅支持 1~24 位英文字母、数字、下划线或连字符。"),
+            text_ui::error(
+                brand,
+                "地标名称仅支持 1~24 位英文字母、数字、下划线或连字符。",
+            ),
         );
         return;
     }
@@ -545,7 +590,11 @@ pub fn cmd_warps(
 ) {
     let brand = &cfg.general.prefix;
     if state.world.warps.is_empty() {
-        text_ui::reply(host, source, text_ui::info(brand, "服务器暂未设置任何公共地标。"));
+        text_ui::reply(
+            host,
+            source,
+            text_ui::info(brand, "服务器暂未设置任何公共地标。"),
+        );
         return;
     }
     text_ui::reply(
@@ -561,7 +610,11 @@ pub fn cmd_warps(
             .with_style(text_ui::style_color(COLOR_MUTED))
             .append(text_ui::bold(name, COLOR_ACCENT))
             .append(text_ui::colored(
-                format!(" — {} {} ", dimension_label(&loc.dimension), loc.format_coords()),
+                format!(
+                    " — {} {} ",
+                    dimension_label(&loc.dimension),
+                    loc.format_coords()
+                ),
                 COLOR_INFO,
             ))
             .append(text_ui::run_button(
@@ -713,7 +766,11 @@ pub fn cmd_tpa(
     });
 
     if !caller.role.bypass_cooldowns {
-        state.set_cooldown(caller.uuid, CooldownKind::Tpa, caller.role.tpa_cooldown_secs);
+        state.set_cooldown(
+            caller.uuid,
+            CooldownKind::Tpa,
+            caller.role.tpa_cooldown_secs,
+        );
     }
 
     let action_desc = if here {
@@ -726,7 +783,9 @@ pub fn cmd_tpa(
         host,
         text_ui::success(
             brand,
-            format!("已向 {target_name} 发送传送请求（{expire_secs} 秒内有效，/tpcancel 可撤回）。"),
+            format!(
+                "已向 {target_name} 发送传送请求（{expire_secs} 秒内有效，/tpcancel 可撤回）。"
+            ),
         ),
     );
 
@@ -783,7 +842,10 @@ pub fn cmd_tpaccept(
     let Some(sender_player) = host.player(req.sender_uuid) else {
         let _ = caller.player.tell(
             host,
-            text_ui::error(brand, format!("玩家 {} 已离线，请求已失效。", req.sender_name)),
+            text_ui::error(
+                brand,
+                format!("玩家 {} 已离线，请求已失效。", req.sender_name),
+            ),
         );
         return;
     };
@@ -921,17 +983,19 @@ pub fn cmd_back(
     };
     let brand = &cfg.general.prefix;
     if !caller.role.allow_back {
-        let _ = caller
-            .player
-            .tell(host, text_ui::error(brand, "你所在的身份组未开启 /back 权限。"));
+        let _ = caller.player.tell(
+            host,
+            text_ui::error(brand, "你所在的身份组未开启 /back 权限。"),
+        );
         return;
     }
 
     let key = format_uuid(caller.uuid);
     let Some(loc) = state.world.back_locations.get(&key).cloned() else {
-        let _ = caller
-            .player
-            .tell(host, text_ui::warn(brand, "暂无可返回的上一次位置或死亡点。"));
+        let _ = caller.player.tell(
+            host,
+            text_ui::warn(brand, "暂无可返回的上一次位置或死亡点。"),
+        );
         return;
     };
 
@@ -958,9 +1022,10 @@ pub fn cmd_rtp(
     };
     let brand = &cfg.general.prefix;
     if !caller.role.allow_rtp {
-        let _ = caller
-            .player
-            .tell(host, text_ui::error(brand, "你所在的身份组未开启 /rtp 权限。"));
+        let _ = caller.player.tell(
+            host,
+            text_ui::error(brand, "你所在的身份组未开启 /rtp 权限。"),
+        );
         return;
     }
 
@@ -1007,9 +1072,12 @@ pub fn cmd_rtp(
         return;
     };
 
-    let border = level
-        .world_border(host)
-        .unwrap_or([-29_999_984.0, -29_999_984.0, 29_999_984.0, 29_999_984.0]);
+    let border = level.world_border(host).unwrap_or([
+        -29_999_984.0,
+        -29_999_984.0,
+        29_999_984.0,
+        29_999_984.0,
+    ]);
     let center_x = ((border[0] + border[2]) * 0.5).clamp(-1_000_000.0, 1_000_000.0);
     let center_z = ((border[1] + border[3]) * 0.5).clamp(-1_000_000.0, 1_000_000.0);
     let player_pos = caller
@@ -1035,12 +1103,8 @@ pub fn cmd_rtp(
     for _ in 0..attempts {
         let angle = rng.next_f64() * std::f64::consts::TAU;
         let dist = min_r + rng.next_f64() * (max_r - min_r);
-        let x = (center_x + angle.cos() * dist)
-            .clamp(border[0] + 4.0, border[2] - 4.0)
-            .floor() as i32;
-        let z = (center_z + angle.sin() * dist)
-            .clamp(border[1] + 4.0, border[3] - 4.0)
-            .floor() as i32;
+        let x = inside_border(center_x + angle.cos() * dist, border[0], border[2]).floor() as i32;
+        let z = inside_border(center_z + angle.sin() * dist, border[1], border[3]).floor() as i32;
         if let Some(y) = find_safe_surface_y(host, level, x, z) {
             found = Some(SavedLocation::new(
                 dim.clone(),
@@ -1056,12 +1120,10 @@ pub fn cmd_rtp(
         for _ in 0..attempts {
             let angle = rng.next_f64() * std::f64::consts::TAU;
             let dist = 48.0 + rng.next_f64() * 144.0;
-            let x = (player_pos[0] + angle.cos() * dist)
-                .clamp(border[0] + 4.0, border[2] - 4.0)
-                .floor() as i32;
-            let z = (player_pos[2] + angle.sin() * dist)
-                .clamp(border[1] + 4.0, border[3] - 4.0)
-                .floor() as i32;
+            let x = inside_border(player_pos[0] + angle.cos() * dist, border[0], border[2]).floor()
+                as i32;
+            let z = inside_border(player_pos[2] + angle.sin() * dist, border[1], border[3]).floor()
+                as i32;
             if let Some(y) = find_safe_surface_y(host, level, x, z) {
                 found = Some(SavedLocation::new(
                     dim.clone(),
@@ -1108,9 +1170,10 @@ pub fn cmd_top(
     };
     let brand = &cfg.general.prefix;
     if !caller.role.allow_top {
-        let _ = caller
-            .player
-            .tell(host, text_ui::error(brand, "你所在的身份组未开启 /top 权限。"));
+        let _ = caller.player.tell(
+            host,
+            text_ui::error(brand, "你所在的身份组未开启 /top 权限。"),
+        );
         return;
     }
 
@@ -1128,9 +1191,10 @@ pub fn cmd_top(
     let bz = pos[2].floor() as i32;
 
     let Some(top_y) = find_safe_surface_y(host, level, bx, bz) else {
-        let _ = caller
-            .player
-            .tell(host, text_ui::warn(brand, "当前位置上方未找到安全落脚方块。"));
+        let _ = caller.player.tell(
+            host,
+            text_ui::warn(brand, "当前位置上方未找到安全落脚方块。"),
+        );
         return;
     };
 
@@ -1210,7 +1274,11 @@ struct SplitMix64 {
 impl SplitMix64 {
     fn new(seed: u64) -> Self {
         Self {
-            state: if seed == 0 { 0xCAFE_BABE_DEAD_BEEF } else { seed },
+            state: if seed == 0 {
+                0xCAFE_BABE_DEAD_BEEF
+            } else {
+                seed
+            },
         }
     }
 
@@ -1224,5 +1292,29 @@ impl SplitMix64 {
 
     fn next_f64(&mut self) -> f64 {
         ((self.next_u64() >> 11) as f64) * (1.0 / ((1u64 << 53) as f64))
+    }
+}
+
+/// Keeps `v` at least 4 blocks inside the border `[lo, hi]`, or at its middle when the border is
+/// too narrow for that (`f64::clamp` panics when its bounds cross).
+fn inside_border(v: f64, lo: f64, hi: f64) -> f64 {
+    let (min, max) = (lo + 4.0, hi - 4.0);
+    if min <= max {
+        v.clamp(min, max)
+    } else {
+        (lo + hi) / 2.0
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::inside_border;
+
+    #[test]
+    fn rtp_point_stays_inside_a_border_narrower_than_its_margin() {
+        // `/worldborder set 6` centred on 0: the 4-block margin crosses, which used to panic.
+        assert_eq!(inside_border(100.0, -3.0, 3.0), 0.0);
+        assert_eq!(inside_border(100.0, -50.0, 50.0), 46.0);
+        assert_eq!(inside_border(-100.0, -50.0, 50.0), -46.0);
     }
 }

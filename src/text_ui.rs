@@ -67,7 +67,12 @@ pub fn error(brand: &str, message: impl Into<String>) -> Text {
 }
 
 /// Clickable button that executes `command` (e.g. `"/tpaccept Alice"`) on click.
-pub fn run_button(label: impl Into<String>, color: &str, command: impl Into<String>, hover: impl Into<String>) -> Text {
+pub fn run_button(
+    label: impl Into<String>,
+    color: &str,
+    command: impl Into<String>,
+    hover: impl Into<String>,
+) -> Text {
     let mut style = style_bold(color);
     style.click = Some(TextClick::RunCommand(command.into()));
     style.hover = Some(TextHover::Text(Box::new(colored(hover, COLOR_INFO))));

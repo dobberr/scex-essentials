@@ -11,10 +11,10 @@ pub mod text_ui;
 use config::{CONFIG_FILE_NAME, DEFAULT_CONFIG_TOML, ScexConfig};
 use mod_api::{
     self, CommandSource, Config, ConfigKind, ConfigLoadingEvent, ConfigReloadingEvent, Flow, Hooks,
-    HostSide, LevelRandomHost, LivingIncomingDamageEvent, PlayerDiedEvent, PlayerLoggedInEvent,
-    PlayerLoggedOutEvent, PlayerMoveEvent, PlayerSpawnLocationEvent, RegisterCommandsEvent,
-    RegisterConfigsEvent, RunModCommandEvent, ServerChatEvent, ServerHost, ServerTickEvent,
-    ServerTickPhase, TabCompleteEvent,
+    HostSide, LevelRandomHost, LivingIncomingDamageEvent, PlayerCommandEvent, PlayerDiedEvent,
+    PlayerLoggedInEvent, PlayerLoggedOutEvent, PlayerMoveEvent, PlayerSpawnLocationEvent,
+    RegisterCommandsEvent, RegisterConfigsEvent, RunModCommandEvent, ServerChatEvent, ServerHost,
+    ServerTickEvent, ServerTickPhase, TabCompleteEvent,
 };
 use std::sync::Mutex;
 use storage::{AfkState, RuntimeState, SavedLocation};
@@ -24,6 +24,14 @@ use text_ui::{
 };
 
 pub const MOD_ID: &str = "scex_essentials";
+
+/// Commands that move the player, refused while frozen.
+const FREEZE_BLOCKED: &[&str] = &[
+    "home", "spawn", "warp", "back", "rtp", "top", "tpa", "tpahere", "tpaccept", "tp", "teleport",
+];
+
+/// Commands that send a message to other players, refused while muted.
+const MUTE_BLOCKED: &[&str] = &["msg", "tell", "w", "me", "teammsg", "tm", "say"];
 
 pub struct ScexEssentials {
     config: Mutex<ScexConfig>,
@@ -115,9 +123,7 @@ impl Hooks for ScexEssentials {
 
         // Any non-/afk command counts as player activity
         let is_afk_cmd = event.command.literals.first().map(String::as_str) == Some("afk");
-        if !is_afk_cmd
-            && let CommandSource::Player { player, .. } = event.source
-        {
+        if !is_afk_cmd && let CommandSource::Player { player, .. } = event.source {
             let uuid = player.uuid();
             if state.record_activity(uuid).is_some() {
                 let name = player.name(host).unwrap_or_else(|| format_uuid(uuid));
@@ -169,6 +175,12 @@ impl Hooks for ScexEssentials {
         // Once per second (20 ticks): refresh entity_id -> uuid map & evaluate auto-AFK
         if state.current_tick.is_multiple_of(20) {
             let players = host.players().server_players();
+            // `player_move` is not heard while riding, so a frozen player is kept off mounts here.
+            for p in &players {
+                if state.frozen_players.contains(&p.uuid()) {
+                    let _ = p.entity().stop_riding(host);
+                }
+            }
             state.entity_id_to_uuid.clear();
             for p in &players {
                 state
@@ -186,7 +198,9 @@ impl Hooks for ScexEssentials {
                         is_afk: false,
                         reason: None,
                     });
-                    if !entry.is_afk && now_tick.saturating_sub(entry.last_active_tick) >= threshold_ticks {
+                    if !entry.is_afk
+                        && now_tick.saturating_sub(entry.last_active_tick) >= threshold_ticks
+                    {
                         entry.is_afk = true;
                         entry.reason = None;
                         let vanished = state.vanished_players.contains(&uuid);
@@ -202,7 +216,10 @@ impl Hooks for ScexEssentials {
                         } else {
                             let _ = p.tell(
                                 host,
-                                text_ui::info(&cfg.general.prefix, "你因长时间未操作已进入挂机状态。"),
+                                text_ui::info(
+                                    &cfg.general.prefix,
+                                    "你因长时间未操作已进入挂机状态。",
+                                ),
                             );
                         }
                     }
@@ -260,6 +277,29 @@ impl Hooks for ScexEssentials {
             state
                 .entity_id_to_uuid
                 .insert(player.entity().id() as i32, uuid);
+            // The host keeps `hide` and `set_sleep_ignored` across a rejoin, but this mod's
+            // session state starts fresh: read the vanish back and drop a leftover AFK exemption.
+            if matches!(player.hidden(host), Some(Some(_))) {
+                state.vanished_players.insert(uuid);
+            } else {
+                state.vanished_players.remove(&uuid);
+                if cfg.afk.ignore_sleeping {
+                    let _ = player.set_sleep_ignored(host, false);
+                }
+            }
+            if let Some(err) = state.world.load_error.clone()
+                && player.permission_level(host).unwrap_or(0) >= 2
+            {
+                let _ = player.tell(
+                    host,
+                    text_ui::error(
+                        &cfg.general.prefix,
+                        format!(
+                            "世界数据读取失败，写入已暂停: {err}。修好文件后执行 /scex reload。"
+                        ),
+                    ),
+                );
+            }
             let loc = SavedLocation::from_player(host, player);
             state.world.touch_player(uuid, event.name, loc);
             let _ = state.world.save(host);
@@ -268,8 +308,10 @@ impl Hooks for ScexEssentials {
                 && let Some(nick) = state.world.nicknames.get(&uuid_key)
             {
                 let _ = player.set_nickname(host, Some(nick.as_str()));
-                let _ = player
-                    .set_list_name(host, Some(text_ui::colored(format!("~{nick}"), COLOR_ACCENT)));
+                let _ = player.set_list_name(
+                    host,
+                    Some(text_ui::colored(format!("~{nick}"), COLOR_ACCENT)),
+                );
             }
 
             let welcome = cfg.general.welcome_message.trim();
@@ -306,13 +348,14 @@ impl Hooks for ScexEssentials {
             return;
         }
         let cfg = self.lock_config().clone();
-        if !cfg.teleport.record_back_on_death {
-            return;
-        }
         let mut state = self.lock_state();
         state.ensure_world(host, None);
 
         let uuid = event.player;
+        state.pending_teleports.remove(&uuid);
+        if !cfg.teleport.record_back_on_death {
+            return;
+        }
         let Some(player) = host.player(uuid) else {
             return;
         };
@@ -366,49 +409,23 @@ impl Hooks for ScexEssentials {
             return Flow::Cancel;
         }
 
-        if dist_sq > 0.0225 {
-            if state.record_activity(event.player).is_some()
-                && let Some(player) = host.player(event.player)
-            {
-                let name = player
-                    .name(host)
-                    .unwrap_or_else(|| format_uuid(event.player));
-                let vanished = state.vanished_players.contains(&event.player);
-                Self::notify_afk_return(
-                    host,
-                    &cfg.general.prefix,
-                    event.player,
-                    &name,
-                    cfg.afk.ignore_sleeping,
-                    cfg.afk.broadcast_afk,
-                    vanished,
-                );
-            }
-
-            if cfg.teleport.cancel_warmup_on_move
-                && let Some(pending) = state.pending_teleports.get(&event.player)
-            {
-                let ox = event.to[0] - pending.origin_pos[0];
-                let oy = event.to[1] - pending.origin_pos[1];
-                let oz = event.to[2] - pending.origin_pos[2];
-                if ox * ox + oy * oy + oz * oz > 0.09 {
-                    let label = pending.label.clone();
-                    state.pending_teleports.remove(&event.player);
-                    if let Some(player) = host.player(event.player) {
-                        let _ = player.tell(
-                            host,
-                            text_ui::warn(
-                                &cfg.general.prefix,
-                                format!("检测到移动，前往 {label} 的传送已取消。"),
-                            ),
-                        );
-                        let _ = player.action_bar(
-                            host,
-                            text_ui::colored("✖ 传送因移动已取消", COLOR_ERROR),
-                        );
-                    }
-                }
-            }
+        if dist_sq > 0.0225
+            && state.record_activity(event.player).is_some()
+            && let Some(player) = host.player(event.player)
+        {
+            let name = player
+                .name(host)
+                .unwrap_or_else(|| format_uuid(event.player));
+            let vanished = state.vanished_players.contains(&event.player);
+            Self::notify_afk_return(
+                host,
+                &cfg.general.prefix,
+                event.player,
+                &name,
+                cfg.afk.ignore_sleeping,
+                cfg.afk.broadcast_afk,
+                vanished,
+            );
         }
 
         Flow::Continue
@@ -429,13 +446,71 @@ impl Hooks for ScexEssentials {
             return Flow::Continue;
         };
 
-        if state.god_players.contains(&uuid) && event.source.damage_type != "minecraft:generic_kill"
+        if state.god_players.contains(&uuid)
+            && !matches!(
+                event.source.damage_type,
+                "minecraft:generic_kill" | "minecraft:out_of_world"
+            )
         {
             return Flow::Cancel;
         }
 
         if cfg.teleport.cancel_warmup_on_damage {
             state.pending_teleports.remove(&uuid);
+        }
+
+        Flow::Continue
+    }
+
+    fn player_command(
+        &self,
+        host: &mut dyn ServerHost,
+        event: &mut PlayerCommandEvent<'_>,
+    ) -> Flow {
+        if !host.on(MOD_ID) {
+            return Flow::Continue;
+        }
+        let cfg = self.lock_config().clone();
+        let mut state = self.lock_state();
+        state.ensure_world(host, None);
+
+        let root = event
+            .command
+            .split_whitespace()
+            .next()
+            .unwrap_or("")
+            .rsplit(':')
+            .next()
+            .unwrap_or("")
+            .to_ascii_lowercase();
+
+        // A frozen player may not leave through a teleport command either.
+        if state.frozen_players.contains(&event.player) && FREEZE_BLOCKED.contains(&root.as_str()) {
+            event.replies.push(text_ui::error(
+                &cfg.general.prefix,
+                "你当前处于冻结状态，无法传送。",
+            ));
+            return Flow::Cancel;
+        }
+
+        // A mute covers every way a player speaks to others, not only public chat.
+        if MUTE_BLOCKED.contains(&root.as_str()) {
+            let uuid_key = format_uuid(event.player);
+            let now = unix_now_secs();
+            if let Some(mute) = state.world.mutes.get(&uuid_key)
+                && mute.is_active(now)
+            {
+                let rem = mute
+                    .remaining_secs(now)
+                    .map(format_duration_secs)
+                    .unwrap_or_else(|| "永久".to_owned());
+                let reason = mute.reason.clone();
+                event.replies.push(text_ui::error(
+                    &cfg.general.prefix,
+                    format!("你已被禁言，暂时无法发言（剩余: {rem}，原因: {reason}）。"),
+                ));
+                return Flow::Cancel;
+            }
         }
 
         Flow::Continue

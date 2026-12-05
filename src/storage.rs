@@ -126,6 +126,11 @@ pub struct WorldData {
     pub mutes: BTreeMap<String, MuteRecord>,
     pub role_overrides: BTreeMap<String, String>,
     pub seen_players: BTreeMap<String, SeenRecord>,
+    /// Set when `world_state.json` exists but could not be read or parsed: saving is refused so
+    /// the in-memory empty state never overwrites the real file. `/scex reload` clears it once
+    /// the file reads again.
+    #[serde(skip)]
+    pub load_error: Option<String>,
 }
 
 impl WorldData {
@@ -133,14 +138,36 @@ impl WorldData {
         let Ok(path) = ConfigPath::new(WORLD_STATE_FILE) else {
             return Self::default();
         };
-        match host.world_data_files().read(&path) {
-            Ok(bytes) => serde_json::from_slice(&bytes).unwrap_or_default(),
-            Err(ConfigFileError::NotFound | ConfigFileError::NoWorld) => Self::default(),
-            Err(_) => Self::default(),
+        let failure = match host.world_data_files().read(&path) {
+            Ok(bytes) => match serde_json::from_slice::<Self>(&bytes) {
+                Ok(data) => return data,
+                Err(e) => {
+                    // Keep a copy of what was there before anything can touch it.
+                    let backup = format!("{WORLD_STATE_FILE}.corrupt-{}", unix_now_secs());
+                    if let Ok(backup_path) = ConfigPath::new(&backup) {
+                        let _ = host.world_data_files().write(&backup_path, &bytes);
+                    }
+                    format!("{WORLD_STATE_FILE} 解析失败（{e}），已备份为 {backup}")
+                }
+            },
+            Err(ConfigFileError::NotFound | ConfigFileError::NoWorld) => return Self::default(),
+            Err(e) => format!("{WORLD_STATE_FILE} 读取失败（{e}）"),
+        };
+        let _ = host.messages().console_log(
+            crate::MOD_ID,
+            mod_api::ConsoleLevel::Error,
+            &format!("{failure}；在修好文件并执行 /scex reload 之前不会写入世界数据。"),
+        );
+        Self {
+            load_error: Some(failure),
+            ..Self::default()
         }
     }
 
     pub fn save(&self, host: &dyn ServerHost) -> Result<(), String> {
+        if let Some(err) = &self.load_error {
+            return Err(err.clone());
+        }
         let path = ConfigPath::new(WORLD_STATE_FILE).map_err(|e| e.to_string())?;
         let bytes = serde_json::to_vec_pretty(self).map_err(|e| e.to_string())?;
         host.world_data_files()
@@ -168,7 +195,11 @@ impl WorldData {
     }
 
     /// Resolve a player UUID + display name from online players, server usercache, or SCEX `seen_players`.
-    pub fn resolve_known_player(&self, host: &dyn ServerHost, query: &str) -> Option<(u128, String)> {
+    pub fn resolve_known_player(
+        &self,
+        host: &dyn ServerHost,
+        query: &str,
+    ) -> Option<(u128, String)> {
         if let Some(uuid) = parse_uuid(query) {
             if let Some(profile) = host.profile_by_uuid(uuid) {
                 return Some((uuid, profile.name));
@@ -234,7 +265,10 @@ pub struct TpaRequest {
 #[derive(Clone, Debug)]
 pub enum TeleportGoal {
     Fixed(SavedLocation),
-    FollowPlayer { target_uuid: u128, target_name: String },
+    FollowPlayer {
+        target_uuid: u128,
+        target_name: String,
+    },
 }
 
 #[derive(Clone, Debug)]
@@ -278,6 +312,15 @@ pub struct RuntimeState {
     pub frozen_players: BTreeSet<u128>,
     pub afk: BTreeMap<u128, AfkState>,
     pub mob_sample: Option<MobSampleTask>,
+    /// `/trash` prompts awaiting confirmation: the slot and the exact stack shown, until a tick.
+    pub pending_trash: BTreeMap<u128, PendingTrash>,
+}
+
+#[derive(Clone, Debug)]
+pub struct PendingTrash {
+    pub slot: u32,
+    pub stack: mod_api::ItemStack,
+    pub expires_tick: u64,
 }
 
 impl RuntimeState {
@@ -302,6 +345,7 @@ impl RuntimeState {
             self.frozen_players.clear();
             self.afk.clear();
             self.mob_sample = None;
+            self.pending_trash.clear();
         }
     }
 
@@ -390,7 +434,11 @@ mod tests {
         assert!(!mute.is_active(1_000));
 
         let mut data = WorldData::default();
-        data.spawn = Some(SavedLocation::new("minecraft:overworld", [0.5, 64.0, 0.5], [0.0, 0.0]));
+        data.spawn = Some(SavedLocation::new(
+            "minecraft:overworld",
+            [0.5, 64.0, 0.5],
+            [0.0, 0.0],
+        ));
         let json = serde_json::to_string(&data).expect("serialize world data");
         let restored: WorldData = serde_json::from_str(&json).expect("deserialize world data");
         assert_eq!(restored.spawn, data.spawn);

@@ -79,8 +79,7 @@ pub fn build_commands() -> Vec<Command> {
         Command::new("nick [nickname:text]"),
         Command::new("seen <target:word>"),
         // Moderation, online/offline inventory inspection & server diagnostics
-        Command::op("invsee <target:word>", 2)
-            .denied_message("[SCEX] 权限不足：需要管理员权限。"),
+        Command::op("invsee <target:word>", 2).denied_message("[SCEX] 权限不足：需要管理员权限。"),
         Command::op("invsee <target:word> take <slot:integer>", 2),
         Command::op("invsee <target:word> give", 2),
         Command::op("invsee <target:word> clear <slot:integer>", 2),
@@ -95,8 +94,7 @@ pub fn build_commands() -> Vec<Command> {
             .denied_message("[SCEX] 权限不足：需要管理员权限。"),
         Command::op("mute <target:word> [minutes:integer] [reason:text]", 2)
             .denied_message("[SCEX] 权限不足：需要管理员权限。"),
-        Command::op("unmute <target:word>", 2)
-            .denied_message("[SCEX] 权限不足：需要管理员权限。"),
+        Command::op("unmute <target:word>", 2).denied_message("[SCEX] 权限不足：需要管理员权限。"),
         Command::op("mutelist", 2).denied_message("[SCEX] 权限不足：需要管理员权限。"),
         Command::new("tps"),
         Command::op("tps sample [seconds:integer]", 2),
@@ -228,11 +226,26 @@ pub fn dispatch(
         "hat" => player_tools::cmd_hat(host, source, cfg, state),
         "trash" => player_tools::cmd_trash(host, source, cmd, cfg, state),
         "ec" => player_tools::cmd_ec(host, source, cmd, cfg, state),
-        "craft" => player_tools::cmd_station(host, source, cfg, state, "minecraft:crafting", "便携工作台"),
-        "anvil" => player_tools::cmd_station(host, source, cfg, state, "minecraft:anvil", "便携铁砧"),
-        "grindstone" => player_tools::cmd_station(host, source, cfg, state, "minecraft:grindstone", "便携砂轮"),
-        "stonecutter" => player_tools::cmd_station(host, source, cfg, state, "minecraft:stonecutter", "便携切石机"),
-        "smithing" => player_tools::cmd_station(host, source, cfg, state, "minecraft:smithing", "便携锻造台"),
+        "craft" => {
+            player_tools::cmd_station(host, source, cfg, state, "minecraft:crafting", "便携工作台")
+        }
+        "anvil" => {
+            player_tools::cmd_station(host, source, cfg, state, "minecraft:anvil", "便携铁砧")
+        }
+        "grindstone" => {
+            player_tools::cmd_station(host, source, cfg, state, "minecraft:grindstone", "便携砂轮")
+        }
+        "stonecutter" => player_tools::cmd_station(
+            host,
+            source,
+            cfg,
+            state,
+            "minecraft:stonecutter",
+            "便携切石机",
+        ),
+        "smithing" => {
+            player_tools::cmd_station(host, source, cfg, state, "minecraft:smithing", "便携锻造台")
+        }
         "near" => player_tools::cmd_near(host, source, cmd, cfg, state),
         "suicide" => player_tools::cmd_suicide(host, source, cfg),
         "afk" => player_tools::cmd_afk(host, source, cmd, cfg, state),
@@ -263,16 +276,30 @@ fn handle_scex_root(
     match cmd.literals.get(1).map(String::as_str) {
         None | Some("help") => {
             let lines = [
-                ("传送系统", "/sethome /home /delhome /homes /warp /warps /spawn /tpa /tpahere /tpaccept /tpdeny /back /rtp /top"),
-                ("玩家工具", "/hat /trash /ec /craft /anvil /grindstone /stonecutter /smithing /near /afk /nick /suicide"),
-                ("进阶能力", "/fly /god /heal /feed /ext /repair [all] /flyspeed /walkspeed"),
-                ("管理诊断", "/invsee /endersee (含离线) /vanish /freeze /mute /unmute /seen /tps [sample] /scex reload"),
+                (
+                    "传送系统",
+                    "/sethome /home /delhome /homes /warp /warps /spawn /tpa /tpahere /tpaccept /tpdeny /back /rtp /top",
+                ),
+                (
+                    "玩家工具",
+                    "/hat /trash /ec /craft /anvil /grindstone /stonecutter /smithing /near /afk /nick /suicide",
+                ),
+                (
+                    "进阶能力",
+                    "/fly /god /heal /feed /ext /repair [all] /flyspeed /walkspeed",
+                ),
+                (
+                    "管理诊断",
+                    "/invsee /endersee (含离线) /vanish /freeze /mute /unmute /seen /tps [sample] /scex reload",
+                ),
             ];
             text_ui::reply(
                 host,
                 source,
-                text_ui::prefix(&brand)
-                    .append(text_ui::bold("SCEX Essentials v0.1.0 指令速览", COLOR_HIGHLIGHT)),
+                text_ui::prefix(&brand).append(text_ui::bold(
+                    "SCEX Essentials v0.1.0 指令速览",
+                    COLOR_HIGHLIGHT,
+                )),
             );
             for (cat, desc) in lines {
                 let row = Text::literal("  • ")
@@ -310,32 +337,17 @@ fn handle_scex_root(
             );
         }
         Some("reload") => {
-            match mod_api::ConfigPath::new(crate::config::CONFIG_FILE_NAME)
-                .map_err(|e| e.to_string())
-                .and_then(|p| host.config_files().read(&p).map_err(|e| e.to_string()))
-                .and_then(|bytes| String::from_utf8(bytes).map_err(|e| e.to_string()))
-                .and_then(|text| ScexConfig::parse_toml(&text))
-            {
-                Ok(new_cfg) => {
-                    *cfg = new_cfg;
-                    state.world = crate::storage::WorldData::load(host);
-                    text_ui::reply(
-                        host,
-                        source,
-                        text_ui::success(&cfg.general.prefix, "配置与世界数据已热重载成功。"),
-                    );
-                }
-                Err(err) => {
-                    text_ui::reply(
-                        host,
-                        source,
-                        text_ui::error(
-                            &brand,
-                            format!("重载 scex_essentials.toml 失败（保留原配置）: {err}"),
-                        ),
-                    );
-                }
-            }
+            // The game re-reads the config file by itself when it changes on disk (the world's
+            // `serverconfig/` copy when there is one), so this only re-reads the world data.
+            state.world = crate::storage::WorldData::load(host);
+            let msg = match &state.world.load_error {
+                None => text_ui::success(
+                    &cfg.general.prefix,
+                    "世界数据已重新读取。配置文件保存后会自动生效，无需重载。",
+                ),
+                Some(err) => text_ui::error(&brand, format!("世界数据读取失败，写入已暂停: {err}")),
+            };
+            text_ui::reply(host, source, msg);
         }
         Some("setrole") => {
             let Some(target_q) = arg_string(cmd, "target") else {
@@ -356,22 +368,32 @@ fn handle_scex_root(
                 );
                 return;
             }
-            let key = if let Some((uuid, display)) = state.world.resolve_known_player(host, target_q)
-            {
-                let k = format_uuid(uuid);
-                state.world.role_overrides.insert(k, role_name.to_owned());
-                let _ = state.world.save(host);
-                display
-            } else {
-                let k = target_q.to_ascii_lowercase();
-                state.world.role_overrides.insert(k, role_name.to_owned());
-                let _ = state.world.save(host);
-                target_q.to_owned()
+            // Bound by UUID only: a name binding would pass to whoever holds the name later.
+            let Some((uuid, key)) = state.world.resolve_known_player(host, target_q) else {
+                text_ui::reply(
+                    host,
+                    source,
+                    text_ui::error(
+                        &brand,
+                        format!(
+                            "找不到玩家 {target_q} 的 UUID。请在其进过服后再绑定，或直接填写 UUID。"
+                        ),
+                    ),
+                );
+                return;
             };
+            state
+                .world
+                .role_overrides
+                .insert(format_uuid(uuid), role_name.to_owned());
+            let _ = state.world.save(host);
             text_ui::reply(
                 host,
                 source,
-                text_ui::success(&brand, format!("已将玩家 {key} 绑定至身份组 `{role_name}`。")),
+                text_ui::success(
+                    &brand,
+                    format!("已将玩家 {key} 绑定至身份组 `{role_name}`。"),
+                ),
             );
         }
         Some("clearrole") => {
@@ -384,7 +406,11 @@ fn handle_scex_root(
                 .remove(&target_q.to_ascii_lowercase())
                 .is_some();
             if let Some((uuid, _)) = state.world.resolve_known_player(host, target_q) {
-                removed |= state.world.role_overrides.remove(&format_uuid(uuid)).is_some();
+                removed |= state
+                    .world
+                    .role_overrides
+                    .remove(&format_uuid(uuid))
+                    .is_some();
             }
             if removed {
                 let _ = state.world.save(host);
@@ -464,7 +490,10 @@ pub fn handle_tab_complete(
                 }
             }
             for seen in state.world.seen_players.values() {
-                if !candidates.iter().any(|c| c.eq_ignore_ascii_case(&seen.name)) {
+                if !candidates
+                    .iter()
+                    .any(|c| c.eq_ignore_ascii_case(&seen.name))
+                {
                     candidates.push(seen.name.clone());
                 }
             }
@@ -476,7 +505,10 @@ pub fn handle_tab_complete(
                 }
             }
             for seen in state.world.seen_players.values() {
-                if !candidates.iter().any(|c| c.eq_ignore_ascii_case(&seen.name)) {
+                if !candidates
+                    .iter()
+                    .any(|c| c.eq_ignore_ascii_case(&seen.name))
+                {
                     candidates.push(seen.name.clone());
                 }
             }
