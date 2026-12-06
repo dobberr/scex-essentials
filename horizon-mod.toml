@@ -7,5 +7,5 @@ license = "MIT"
 homepage = "https://github.com/rianfalltwilight-lab/scex-essentials"
 issues = "https://github.com/rianfalltwilight-lab/scex-essentials/issues"
 api = "0.2"
-side = "both"
+side = "server"
 capabilities = ["registries"]
