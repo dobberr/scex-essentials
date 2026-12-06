@@ -163,12 +163,41 @@ pub fn dimension_label(dimension: &str) -> &str {
     }
 }
 
-/// Current Unix timestamp in seconds (returns 0 if before epoch or unavailable).
+/// Current time in seconds, used for mute expiry and `/seen` timestamps.
+///
+/// Natively this is the real Unix time. The WASM sandbox has no wall clock
+/// (`SystemTime::now` panics there), so it reads a clock fed from the world's
+/// game time by [`set_clock_from_game_time`]: monotonic and saved with the world.
 pub fn unix_now_secs() -> u64 {
-    std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|d| d.as_secs())
-        .unwrap_or(0)
+    #[cfg(target_family = "wasm")]
+    {
+        return WASM_CLOCK_SECS.load(std::sync::atomic::Ordering::Relaxed);
+    }
+    #[cfg(not(target_family = "wasm"))]
+    {
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_secs())
+            .unwrap_or(0)
+    }
+}
+
+#[cfg(target_family = "wasm")]
+static WASM_CLOCK_SECS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+/// Feed the sandbox clock from the world's game time, in ticks (20 per second).
+pub fn set_clock_from_game_time(game_ticks: i64) {
+    #[cfg(target_family = "wasm")]
+    {
+        WASM_CLOCK_SECS.store(
+            (game_ticks.max(0) as u64) / 20,
+            std::sync::atomic::Ordering::Relaxed,
+        );
+    }
+    #[cfg(not(target_family = "wasm"))]
+    {
+        let _ = game_ticks;
+    }
 }
 
 #[cfg(test)]

@@ -321,6 +321,13 @@ pub struct PendingTrash {
 impl RuntimeState {
     /// Ensure persistent data for `epoch` is loaded; resets session state if a new world opened.
     pub fn ensure_world(&mut self, host: &dyn ServerHost, epoch: Option<WorldEpoch>) {
+        // The WASM sandbox has no wall clock: keep the mod's clock on the world's
+        // game time, which is monotonic and saved with the world.
+        if let Some(level) = host.level("minecraft:overworld")
+            && let Some(ticks) = level.game_time(host)
+        {
+            crate::text_ui::set_clock_from_game_time(ticks);
+        }
         let changed = match (self.epoch, epoch) {
             (Some(old), Some(now)) => old != now,
             (None, Some(_)) => true,
