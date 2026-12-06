@@ -153,11 +153,6 @@ impl WorldData {
             Err(ConfigFileError::NotFound | ConfigFileError::NoWorld) => return Self::default(),
             Err(e) => format!("Failed to read {WORLD_STATE_FILE} ({e})"),
         };
-        let _ = host.messages().console_log(
-            crate::MOD_ID,
-            mod_api::ConsoleLevel::Error,
-            &format!("{failure}; world data will not be saved until the file is fixed and /scex reload is run."),
-        );
         Self {
             load_error: Some(failure),
             ..Self::default()

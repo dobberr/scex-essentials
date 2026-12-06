@@ -12,7 +12,7 @@ use config::{CONFIG_FILE_NAME, DEFAULT_CONFIG_TOML, ScexConfig};
 use mod_api::{
     self, CommandSource, Config, ConfigKind, ConfigLoadingEvent, ConfigReloadingEvent, Flow, Hooks,
     HostSide, LevelRandomHost, LivingIncomingDamageEvent, PlayerCommandEvent, PlayerDiedEvent,
-    PlayerLoggedInEvent, PlayerLoggedOutEvent, PlayerMoveEvent, PlayerSpawnLocationEvent,
+    PlayerLoggedInEvent, PlayerLoggedOutEvent, PlayerMoveEvent,
     RegisterCommandsEvent, RegisterConfigsEvent, RunModCommandEvent, ServerChatEvent, ServerHost,
     ServerTickEvent, ServerTickPhase, TabCompleteEvent,
 };
@@ -228,31 +228,6 @@ impl Hooks for ScexEssentials {
         }
     }
 
-    fn player_spawn_location(
-        &self,
-        host: &mut dyn ServerHost,
-        event: &mut PlayerSpawnLocationEvent<'_>,
-    ) {
-        if !host.on(MOD_ID) {
-            return;
-        }
-        let cfg = self.lock_config();
-        let mut state = self.lock_state();
-        state.ensure_world(host, None);
-
-        let uuid_key = format_uuid(event.player);
-        let first_join = !state.world.seen_players.contains_key(&uuid_key);
-        if (cfg.general.force_spawn_on_join || first_join)
-            && let Some(spawn) = state.world.spawn.as_ref()
-            && let Some(dim) = spawn.to_level_dimension()
-        {
-            *event.level = dim;
-            *event.position = [spawn.x, spawn.y, spawn.z];
-            event.yaw = spawn.yaw;
-            event.pitch = spawn.pitch;
-        }
-    }
-
     fn player_logged_in(&self, host: &mut dyn ServerHost, event: &mut PlayerLoggedInEvent<'_>) {
         if !host.on(MOD_ID) {
             return;
@@ -263,6 +238,7 @@ impl Hooks for ScexEssentials {
 
         let uuid = event.player;
         let uuid_key = format_uuid(uuid);
+        let first_join = !state.world.seen_players.contains_key(&uuid_key);
         let tick = state.current_tick;
         state.afk.insert(
             uuid,
@@ -299,6 +275,11 @@ impl Hooks for ScexEssentials {
                         ),
                     ),
                 );
+            }
+            if (cfg.general.force_spawn_on_join || first_join)
+                && let Some(spawn) = state.world.spawn.clone()
+            {
+                let _ = spawn.teleport_player(host, player);
             }
             let loc = SavedLocation::from_player(host, player);
             state.world.touch_player(uuid, event.name, loc);

@@ -19,23 +19,21 @@ pub fn build_commands() -> Vec<Command> {
         Command::new("scex"),
         Command::new("scex help"),
         Command::new("scex info"),
-        Command::op("scex reload", 2).denied_message("[SCEX] Insufficient permissions: administrator permission required."),
-        Command::op("scex setrole <target:word> <role:word>", 3)
-            .denied_message("[SCEX] Insufficient permissions: administrator permission required."),
-        Command::op("scex clearrole <target:word>", 3)
-            .denied_message("[SCEX] Insufficient permissions: administrator permission required."),
+        Command::op("scex reload", 2),
+        Command::op("scex setrole <target:word> <role:word>", 3),
+        Command::op("scex clearrole <target:word>", 3),
         // Homes
         Command::new("sethome [name:word]"),
         Command::new("home [name:word]"),
         Command::new("delhome <name:word>"),
         Command::new("homes"),
         // Warps
-        Command::op("setwarp <name:word>", 2).denied_message("[SCEX] Insufficient permissions: administrator permission required."),
-        Command::op("delwarp <name:word>", 2).denied_message("[SCEX] Insufficient permissions: administrator permission required."),
+        Command::op("setwarp <name:word>", 2),
+        Command::op("delwarp <name:word>", 2),
         Command::new("warp [name:word]"),
         Command::new("warps"),
         // Spawn
-        Command::op("setspawn", 2).denied_message("[SCEX] Insufficient permissions: administrator permission required."),
+        Command::op("setspawn", 2),
         Command::new("spawn"),
         // TPA suite
         Command::new("tpa <target:player>"),
@@ -79,23 +77,19 @@ pub fn build_commands() -> Vec<Command> {
         Command::new("nick [nickname:text]"),
         Command::new("seen <target:word>"),
         // Moderation, online/offline inventory inspection & server diagnostics
-        Command::op("invsee <target:word>", 2).denied_message("[SCEX] Insufficient permissions: administrator permission required."),
+        Command::op("invsee <target:word>", 2),
         Command::op("invsee <target:word> take <slot:integer>", 2),
         Command::op("invsee <target:word> give", 2),
         Command::op("invsee <target:word> clear <slot:integer>", 2),
-        Command::op("endersee <target:word>", 2)
-            .denied_message("[SCEX] Insufficient permissions: administrator permission required."),
+        Command::op("endersee <target:word>", 2),
         Command::op("endersee <target:word> take <slot:integer>", 2),
         Command::op("endersee <target:word> give", 2),
         Command::op("endersee <target:word> clear <slot:integer>", 2),
-        Command::op("vanish [target:player]", 2)
-            .denied_message("[SCEX] Insufficient permissions: administrator permission required."),
-        Command::op("freeze <target:player>", 2)
-            .denied_message("[SCEX] Insufficient permissions: administrator permission required."),
-        Command::op("mute <target:word> [minutes:integer] [reason:text]", 2)
-            .denied_message("[SCEX] Insufficient permissions: administrator permission required."),
-        Command::op("unmute <target:word>", 2).denied_message("[SCEX] Insufficient permissions: administrator permission required."),
-        Command::op("mutelist", 2).denied_message("[SCEX] Insufficient permissions: administrator permission required."),
+        Command::op("vanish [target:player]", 2),
+        Command::op("freeze <target:player>", 2),
+        Command::op("mute <target:word> [minutes:integer] [reason:text]", 2),
+        Command::op("unmute <target:word>", 2),
+        Command::op("mutelist", 2),
         Command::new("tps"),
         Command::op("tps sample [seconds:integer]", 2),
     ]
