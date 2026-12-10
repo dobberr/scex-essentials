@@ -311,7 +311,7 @@ fn handle_scex_root(
                 let op = player.permission_level(host).unwrap_or(permission.level());
                 let (rname, rspec) = cfg.resolve_role(uuid, &name, op, &state.world.role_overrides);
                 format!(
-                    "Current role: {rname} (home limit: {}, warmup: {}s)",
+                    "Current role: {rname} (OP level: {op}, home limit: {}, warmup: {}s)",
                     rspec.max_homes, rspec.warmup_secs
                 )
             } else {
