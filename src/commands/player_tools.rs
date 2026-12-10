@@ -5,7 +5,7 @@
 
 use crate::commands::{arg_int, arg_number, arg_player, arg_string, require_player};
 use crate::config::ScexConfig;
-use crate::storage::{AfkState, CooldownKind, PendingTrash, RuntimeState};
+use crate::storage::{AfkState, CooldownKind, PendingTrash, RuntimeState, SavedLocation};
 use crate::text_ui::{
     self, COLOR_ACCENT, COLOR_ERROR, COLOR_HIGHLIGHT, COLOR_INFO, COLOR_MUTED, COLOR_SUCCESS,
     COLOR_WARN, format_duration_secs, format_uuid,
@@ -1030,12 +1030,28 @@ fn compass_dir(dx: f64, dz: f64) -> &'static str {
     }
 }
 
-pub fn cmd_suicide(host: &mut dyn ServerHost, source: &CommandSource, cfg: &ScexConfig) {
+pub fn cmd_suicide(
+    host: &mut dyn ServerHost,
+    source: &CommandSource,
+    cfg: &ScexConfig,
+    state: &mut RuntimeState,
+) {
     let brand = &cfg.general.prefix;
     let CommandSource::Player { player, .. } = source else {
         text_ui::reply(host, source, text_ui::error(brand, "This command can only be run by a player."));
         return;
     };
+    // The kill below fires `player_died` while this command still holds the runtime
+    // locks, so that hook is skipped; record the death point here instead.
+    if cfg.teleport.record_back_on_death
+        && let Some(loc) = SavedLocation::from_player(host, *player)
+    {
+        state
+            .world
+            .back_locations
+            .insert(format_uuid(player.uuid()), loc);
+        let _ = state.world.save(host);
+    }
     let entity = player.entity();
     let killed = entity
         .hurt(host, "minecraft:generic_kill", 10_000.0, None, None)

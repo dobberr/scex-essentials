@@ -241,7 +241,7 @@ pub fn dispatch(
             player_tools::cmd_station(host, source, cfg, state, "minecraft:smithing", "Portable Smithing Table")
         }
         "near" => player_tools::cmd_near(host, source, cmd, cfg, state),
-        "suicide" => player_tools::cmd_suicide(host, source, cfg),
+        "suicide" => player_tools::cmd_suicide(host, source, cfg, state),
         "afk" => player_tools::cmd_afk(host, source, cmd, cfg, state),
         "nick" => player_tools::cmd_nick(host, source, cmd, cfg, state),
         "seen" => admin::cmd_seen(host, source, cmd, cfg, state),

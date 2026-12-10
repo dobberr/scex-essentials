@@ -48,20 +48,33 @@ impl Default for ScexEssentials {
 }
 
 impl ScexEssentials {
-    fn lock_config(&self) -> std::sync::MutexGuard<'_, ScexConfig> {
-        self.config.lock().unwrap_or_else(|e| e.into_inner())
+    /// Locks the config, or `None` when a hook higher up the call stack already holds it.
+    /// A host call inside a hook can fire another hook on the same thread, and the wasm
+    /// sandbox's mutex aborts the whole mod group when acquired recursively.
+    fn lock_config(&self) -> Option<std::sync::MutexGuard<'_, ScexConfig>> {
+        match self.config.try_lock() {
+            Ok(guard) => Some(guard),
+            Err(std::sync::TryLockError::Poisoned(e)) => Some(e.into_inner()),
+            Err(std::sync::TryLockError::WouldBlock) => None,
+        }
     }
 
-    fn lock_state(&self) -> std::sync::MutexGuard<'_, RuntimeState> {
-        self.state.lock().unwrap_or_else(|e| e.into_inner())
+    fn lock_state(&self) -> Option<std::sync::MutexGuard<'_, RuntimeState>> {
+        match self.state.try_lock() {
+            Ok(guard) => Some(guard),
+            Err(std::sync::TryLockError::Poisoned(e)) => Some(e.into_inner()),
+            Err(std::sync::TryLockError::WouldBlock) => None,
+        }
     }
 
     fn apply_config_text(&self, mod_id: &str, text: &str) {
         if mod_id != MOD_ID {
             return;
         }
-        if let Ok(parsed) = ScexConfig::parse_toml(text) {
-            *self.lock_config() = parsed;
+        if let Ok(parsed) = ScexConfig::parse_toml(text)
+            && let Some(mut cfg) = self.lock_config()
+        {
+            *cfg = parsed;
         }
     }
 
@@ -117,8 +130,12 @@ impl Hooks for ScexEssentials {
         if !host.on(MOD_ID) {
             return Flow::Continue;
         }
-        let mut cfg = self.lock_config();
-        let mut state = self.lock_state();
+        let Some(mut cfg) = self.lock_config() else {
+            return Flow::Continue;
+        };
+        let Some(mut state) = self.lock_state() else {
+            return Flow::Continue;
+        };
         state.ensure_world(host, None);
 
         // Any non-/afk command counts as player activity
@@ -147,8 +164,12 @@ impl Hooks for ScexEssentials {
         if !host.on(MOD_ID) {
             return;
         }
-        let cfg = self.lock_config();
-        let mut state = self.lock_state();
+        let Some(cfg) = self.lock_config() else {
+            return;
+        };
+        let Some(mut state) = self.lock_state() else {
+            return;
+        };
         state.ensure_world(host, None);
         commands::handle_tab_complete(host, event, &cfg, &state);
     }
@@ -164,8 +185,12 @@ impl Hooks for ScexEssentials {
             return;
         }
 
-        let cfg = self.lock_config().clone();
-        let mut state = self.lock_state();
+        let Some(cfg) = self.lock_config().map(|guard| guard.clone()) else {
+            return;
+        };
+        let Some(mut state) = self.lock_state() else {
+            return;
+        };
         state.ensure_world(host, Some(event.context.epoch));
         state.current_tick = state.current_tick.saturating_add(1);
 
@@ -232,8 +257,12 @@ impl Hooks for ScexEssentials {
         if !host.on(MOD_ID) {
             return;
         }
-        let cfg = self.lock_config().clone();
-        let mut state = self.lock_state();
+        let Some(cfg) = self.lock_config().map(|guard| guard.clone()) else {
+            return;
+        };
+        let Some(mut state) = self.lock_state() else {
+            return;
+        };
         state.ensure_world(host, None);
 
         let uuid = event.player;
@@ -309,7 +338,9 @@ impl Hooks for ScexEssentials {
         if !host.on(MOD_ID) {
             return;
         }
-        let mut state = self.lock_state();
+        let Some(mut state) = self.lock_state() else {
+            return;
+        };
         state.ensure_world(host, None);
 
         let uuid = event.player;
@@ -328,8 +359,12 @@ impl Hooks for ScexEssentials {
         if !host.on(MOD_ID) {
             return;
         }
-        let cfg = self.lock_config().clone();
-        let mut state = self.lock_state();
+        let Some(cfg) = self.lock_config().map(|guard| guard.clone()) else {
+            return;
+        };
+        let Some(mut state) = self.lock_state() else {
+            return;
+        };
         state.ensure_world(host, None);
 
         let uuid = event.player;
@@ -372,8 +407,12 @@ impl Hooks for ScexEssentials {
         if !host.on(MOD_ID) {
             return Flow::Continue;
         }
-        let cfg = self.lock_config().clone();
-        let mut state = self.lock_state();
+        let Some(cfg) = self.lock_config().map(|guard| guard.clone()) else {
+            return Flow::Continue;
+        };
+        let Some(mut state) = self.lock_state() else {
+            return Flow::Continue;
+        };
 
         let dx = event.to[0] - event.from[0];
         let dy = event.to[1] - event.from[1];
@@ -421,8 +460,12 @@ impl Hooks for ScexEssentials {
             return Flow::Continue;
         }
 
-        let cfg = self.lock_config();
-        let mut state = self.lock_state();
+        let Some(cfg) = self.lock_config() else {
+            return Flow::Continue;
+        };
+        let Some(mut state) = self.lock_state() else {
+            return Flow::Continue;
+        };
         let Some(&uuid) = state.entity_id_to_uuid.get(&event.entity) else {
             return Flow::Continue;
         };
@@ -451,8 +494,12 @@ impl Hooks for ScexEssentials {
         if !host.on(MOD_ID) {
             return Flow::Continue;
         }
-        let cfg = self.lock_config().clone();
-        let mut state = self.lock_state();
+        let Some(cfg) = self.lock_config().map(|guard| guard.clone()) else {
+            return Flow::Continue;
+        };
+        let Some(mut state) = self.lock_state() else {
+            return Flow::Continue;
+        };
         state.ensure_world(host, None);
 
         let root = event
@@ -501,8 +548,12 @@ impl Hooks for ScexEssentials {
         if !host.on(MOD_ID) {
             return Flow::Continue;
         }
-        let cfg = self.lock_config().clone();
-        let mut state = self.lock_state();
+        let Some(cfg) = self.lock_config().map(|guard| guard.clone()) else {
+            return Flow::Continue;
+        };
+        let Some(mut state) = self.lock_state() else {
+            return Flow::Continue;
+        };
         state.ensure_world(host, None);
 
         let uuid_key = format_uuid(event.player);
