@@ -18,6 +18,8 @@ force_spawn_on_join = false
 welcome_message = "Welcome to the server! Run /scex help to see the available commands."
 # Restore nicknames set with /nick when the player logs in
 restore_nickname_on_join = true
+# Mirror every player command into chat and the server log (shown in the panel console)
+log_player_commands = true
 
 [teleport]
 # Seconds before /tpa and /tpahere requests expire
@@ -208,6 +210,7 @@ pub struct GeneralConfig {
     pub force_spawn_on_join: bool,
     pub welcome_message: String,
     pub restore_nickname_on_join: bool,
+    pub log_player_commands: bool,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -286,6 +289,7 @@ impl Default for GeneralConfig {
             welcome_message: "Welcome to the server! Run /scex help to see the available commands."
                 .to_owned(),
             restore_nickname_on_join: true,
+            log_player_commands: true,
         }
     }
 }

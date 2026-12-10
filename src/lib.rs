@@ -502,6 +502,19 @@ impl Hooks for ScexEssentials {
         };
         state.ensure_world(host, None);
 
+        // Mirror every player command into chat and the server log, so the
+        // panel console shows what players run (Horizon does not log commands).
+        if cfg.general.log_player_commands {
+            let name = host
+                .player(event.player)
+                .and_then(|p| p.name(host))
+                .unwrap_or_else(|| format_uuid(event.player));
+            let _ = host.messages().broadcast(text_ui::info(
+                &cfg.general.prefix,
+                format!("{name} ran /{}", event.command),
+            ));
+        }
+
         let root = event
             .command
             .split_whitespace()
