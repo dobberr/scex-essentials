@@ -6,7 +6,7 @@ pub mod teleport;
 
 use crate::config::{RoleSpec, ScexConfig};
 use crate::storage::RuntimeState;
-use crate::text_ui::{self, COLOR_ACCENT, COLOR_HIGHLIGHT, COLOR_INFO, COLOR_MUTED, format_uuid};
+use crate::text_ui::{self, COLOR_ACCENT, COLOR_ERROR, COLOR_HIGHLIGHT, COLOR_INFO, COLOR_MUTED, COLOR_SUCCESS, format_uuid};
 use mod_api::{
     Command, CommandArgumentValue, CommandInvocation, CommandSource, Flow, PlayerRef, ServerHost,
     Suggestion, TabCompleteEvent, Text,
@@ -20,6 +20,7 @@ pub fn build_commands() -> Vec<Command> {
         Command::new("scex help"),
         Command::new("scex info"),
         Command::op("scex reload", 2),
+        Command::op("scex kick <target:player> [reason:text]", 3),
         Command::op("scex setrole <target:word> <role:word>", 3),
         Command::op("scex clearrole <target:word>", 3),
         // Homes
@@ -342,6 +343,36 @@ fn handle_scex_root(
                 Some(err) => text_ui::error(&brand, format!("Failed to read world data, saving is paused: {err}")),
             };
             text_ui::reply(host, source, msg);
+        }
+        Some("kick") => {
+            let Some(target) = arg_player(cmd, "target") else {
+                return;
+            };
+            let name = target
+                .name(host)
+                .unwrap_or_else(|| format_uuid(target.uuid()));
+            let reason = arg_string(cmd, "reason")
+                .map(str::trim)
+                .filter(|r| !r.is_empty());
+            let line = match reason {
+                Some(reason) => format!("kick {name} {reason}"),
+                None => format!("kick {name}"),
+            };
+            // Run it as the console does (level 4), so the command works even
+            // when the player's own dispatcher refuses it.
+            let result = host.commands().run_command_with_output(&line);
+            let color = if result.success {
+                COLOR_SUCCESS
+            } else {
+                COLOR_ERROR
+            };
+            if result.feedback.is_empty() {
+                text_ui::reply(host, source, text_ui::colored(format!("Ran `/{line}`."), color));
+            } else {
+                for line in result.feedback {
+                    text_ui::reply(host, source, text_ui::colored(line, color));
+                }
+            }
         }
         Some("setrole") => {
             let Some(target_q) = arg_string(cmd, "target") else {
