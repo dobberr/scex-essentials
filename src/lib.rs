@@ -608,6 +608,17 @@ impl Hooks for ScexEssentials {
             );
         }
 
+        if state.vanished_players.contains(&event.player) {
+            // `player_hide` removes a vanished player from other players' tab
+            // lists, so their clients no longer have the key to verify this
+            // signed message and show a validation error. Deliver it as a
+            // plain system line instead.
+            let line = text_ui::colored(format!("<{}> ", event.username), COLOR_ACCENT)
+                .append(event.message.clone());
+            let _ = host.messages().broadcast(line);
+            return Flow::Cancel;
+        }
+
         Flow::Continue
     }
 }
